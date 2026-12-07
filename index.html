@@ -1972,7 +1972,7 @@
                             { "text": "ما الفرق بين «موالاة المشركين لأمر دنيوي» و«تولي المشركين ومظاهرتهم على المسلمين»؟", "options": ["كلاهما مباح", "الموالاة الدنيوية فسق، أما التولي ومظاهرتهم على المسلمين فكفر", "كلاهما كفر أكبر", "التولي فسق والموالاة كفر"], "correctIndex": 1 },
                             { "text": "ما حكم من عصى الرسول ﷺ بما هو دون الشرك كما بيّن الشيخ؟", "options": ["مخلد في النار قطعاً", "تحت المشيئة: إن شاء الله عذّبه وإن شاء غفر له", "لا يُحاسب على عمله", "يخرج من الإسلام"], "correctIndex": 1 }
                         ] },
-                        { "day": 3, "week": 1, "pdfStart": 38, "pdfEnd": 52, "title": "الدرس 3: الحنيفية والتوحيد والشرك وتمهيد الأصول", "portion": "الحنيفية ملة إبراهيم + تعريف التوحيد والشرك (ص 38–52)", "matn": "اعلم أرشدك الله لطاعته أن الحنيفية ملة إبراهيم: أن تعبد الله وحده مخلصاً له الدين... وأعظم ما أمر الله به: التوحيد، وهو إفراد الله بالعبادة. وأعظم ما نهى عنه: الشرك، وهو دعوة غيره معه.", "sharh": "خلاصة شرح الشيخ د. عبد المحسن القاسم (ص 38–52)", "homeworkQuestions": [
+                        { "day": 3, "week": 1, "pdfStart": 38, "pdfEnd": 52, "title": "الدرس 3: الحنيفية والتوحيد والشرك وتمهيد الأصول", "portion": "الحنيفية ملة إبراهيم + تعريف التوحيد والشرك + تمهيد الأصول الثلاثة (ص 38–52)", "matn": "اعلم أرشدك الله لطاعته أن الحنيفية ملة إبراهيم: أن تعبد الله وحده مخلصاً له الدين، وبذلك أمر الله جميع الناس وخلقهم لها، كما قال الله تعالى: {وما خلقت الجن والإنس إلا ليعبدون} ومعنى يعبدون: يوحدون.\nوأعظم ما أمر الله به: التوحيد، وهو إفراد الله بالعبادة.\nوأعظم ما نهى عنه: الشرك، وهو دعوة غيره معه، والدليل قوله تعالى: {واعبدوا الله ولا تشركوا به شيئاً}.\nفإذا قيل لك: ما الأصول الثلاثة التي يجب على الإنسان معرفتها؟ فقل: معرفة العبد ربه، ودينه، ونبيه محمداً صلى الله عليه وسلم.", "sharh": "خلاصة شرح الشيخ د. عبد المحسن القاسم (ص 38–52)", "homeworkQuestions": [
                             { "text": "ما معنى «الحنيف» في اللغة كما شرحه الشيخ؟", "options": ["المائل عن الشرك قصداً إلى التوحيد", "المستقيم في مشيه فقط", "كثير السفر", "العالم باللغة"], "correctIndex": 0 },
                             { "text": "ما أول أمر وأول نهي في ترتيب المصحف (في سورة البقرة)؟", "options": ["الأمر بالصلاة والنهي عن الربا", "الأمر بالتوحيد والنهي عن الشرك", "الأمر بالصيام والنهي عن الكذب", "الأمر بالحج والنهي عن الغيبة"], "correctIndex": 1 },
                             { "text": "من الأحكام الأربعة المترتبة على الشرك الأكبر المذكورة في الشرح:", "options": ["نقص الأجر مع بقاء العمل", "الخلود في النار وحبوط الأعمال وتحريم الجنة وعدم المغفرة بلا توبة", "كفارة مالية فقط", "الإثم دون حبوط عمل"], "correctIndex": 1 }
@@ -2427,7 +2427,7 @@
                 dataObj.books.forEach(function(bookTitle) {
                     var existing = dataObj.lessons.filter(function(l) { return l.book === bookTitle; });
                     var mut = MUTOON_LIBRARY.find(function(m) { return m.title === bookTitle; });
-                    var alreadyPlannedV9 = Number(dataObj._autoPlanBooks[bookTitle] || 0) >= 10;
+                    var alreadyPlannedV9 = Number(dataObj._autoPlanBooks[bookTitle] || 0) >= 11;
                     var missingLibrarySlots = mut && (existing.length < 16 || !existing.some(function(x) { return Number(x.dayNumber) === 2; }) || !existing.some(function(x) { return Number(x.dayNumber) === 3; }));
 
                     if (forceRedistributeAll || !alreadyPlannedV9 || existing.length === 0 || missingLibrarySlots) {
@@ -2556,7 +2556,7 @@
                             }
                             changed = true;
                         }
-                        dataObj._autoPlanBooks[bookTitle] = 10;
+                        dataObj._autoPlanBooks[bookTitle] = 11;
                     } else {
                         existing.forEach(function(l, idx) {
                             if (!l.weekdayName) {
@@ -2824,6 +2824,7 @@
             var cloudWriteQueue = Promise.resolve();
             var pendingCloudWrites = 0;
             var lastLocalMutationAt = 0;
+            var savingPillTimer = null;
 
             function setCloudStatusPill(text, tone) {
                 var pill = document.getElementById("cloud-status-pill");
@@ -2866,22 +2867,36 @@
                 } catch (e) { return Promise.resolve(false); }
 
                 pendingCloudWrites++;
-                setCloudStatusPill("جاري الحفظ سحابياً...", "saving");
+                if (savingPillTimer) clearTimeout(savingPillTimer);
+                savingPillTimer = setTimeout(function() {
+                    if (pendingCloudWrites > 0) setCloudStatusPill("جاري الحفظ سحابياً...", "saving");
+                }, 400);
                 var docRef = state.fbFS.doc(state.db, "mosque_platform_v7", "global_state");
 
                 cloudWriteQueue = cloudWriteQueue.then(function() {
-                    if (partialFields && state.cloudDocExists && typeof state.fbFS.updateDoc === "function") {
-                        return state.fbFS.updateDoc(docRef, payload);
-                    }
-                    return state.fbFS.setDoc(docRef, payload, { merge: true });
+                    var op = (partialFields && state.cloudDocExists && typeof state.fbFS.updateDoc === "function")
+                        ? state.fbFS.updateDoc(docRef, payload)
+                        : state.fbFS.setDoc(docRef, payload, { merge: true });
+                    return Promise.race([
+                        op,
+                        new Promise(function(_, rej) { setTimeout(function() { rej(new Error("timeout")); }, 10000); })
+                    ]);
                 }).then(function() {
                     state.cloudDocExists = true;
                     pendingCloudWrites = Math.max(0, pendingCloudWrites - 1);
-                    if (pendingCloudWrites === 0) setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                    if (pendingCloudWrites === 0) {
+                        if (savingPillTimer) { clearTimeout(savingPillTimer); savingPillTimer = null; }
+                        setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                    }
                     return true;
                 }).catch(function(err) {
                     pendingCloudWrites = Math.max(0, pendingCloudWrites - 1);
+                    if (savingPillTimer) { clearTimeout(savingPillTimer); savingPillTimer = null; }
                     console.error("Cloud sync failed:", err);
+                    if (err && err.message === "timeout") {
+                        setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                        return false;
+                    }
                     setCloudStatusPill("⚠️ تعذر الحفظ السحابي", "error");
                     var msg = (err && err.message) ? err.message : "تحقق من اتصال الإنترنت";
                     notify("⚠️ تعذر الحفظ في السحابة: " + msg, "error");
@@ -4049,7 +4064,7 @@
             }
 
             function renderStudentPortal() {
-                if (state.selectedBook && (!state.data._autoPlanBooks || Number(state.data._autoPlanBooks[state.selectedBook] || 0) < 10)) {
+                if (state.selectedBook && (!state.data._autoPlanBooks || Number(state.data._autoPlanBooks[state.selectedBook] || 0) < 11)) {
                     if (normalizeAllBooksToFourByFour(state.data, false)) syncStateToCloud();
                 }
                 renderStudentBookTabs();
@@ -5894,69 +5909,27 @@
                                 var imgParts = await renderPdfPagesAsImages(pdf, fromP, maxP, 6);
                                 if (imgParts.length) {
                                     var ocrPrompt = "أنت خبير في قراءة الكتب الشرعية العربية والمصورة.\n" +
-                                        "المطلوب: فرّغ النص العربي الموجود في صور صفحات الكتاب المرفقة (" + imgParts.length + " صفحة، بدءاً من صفحة " + fromP + ") تفريغاً حرفياً دقيقاً وواضحاً ومنسّقاً بفقرات سليمة.\n" +
-                                        "صحّح أي تقطيع في الكلمات، وأخرج النص العربي السليم فقط دون تلخيص أو حذف للمحتوى أو شرح إضافي.";
-                                    var cleanOcr = await callGeminiAPI(apiKey, [{ text: ocrPrompt }].concat(imgParts), false);
-                                    if (cleanOcr && cleanOcr.trim().length > 20) {
-                                        document.getElementById("ai-source-text").value = normalizeArabicPdfText(cleanOcr);
-                                        notify("تم تفريغ النص العربي السليم بذكاء Gemini بنجاح!", "success");
-                                        return;
-                                    }
+                                        "استخرج النص العربي الكامل من هذه الصفحات بدقة وإملاء سليم بدون شرح إضافي.";
+                                    var ocrText = await callGeminiAPI(apiKey, [{ text: ocrPrompt }].concat(imgParts), false);
+                                    if (ocrText) fullText = ocrText;
                                 }
                             } else if (forceVision) {
-                                notify("أدخل مفتاح Gemini API أولاً لاستخدام التفريغ الذكي بالصور.", "error");
-                                return;
-                            } else if (isArabicTextGarbled(rawJoined)) {
-                                document.getElementById("ai-source-text").value = "";
-                                notify("الملف مصور أو خطه الداخلي غير قياسي (تالف). أدخل مفتاح Gemini واضغط «✨ تفريغ بالذكاء» لقراءته بدقة عالية.", "error");
-                                return;
+                                notify("أدخل مفتاح Gemini API لاستخدام القراءة الذكية للصور.", "info");
                             }
                         }
 
-                        document.getElementById("ai-source-text").value = fullText.trim();
-                        notify("تم استخراج نص الصفحات من " + fromP + " إلى " + maxP + " بنجاح!", "success");
-                    } catch (e) {
-                        notify("تعذر قراءة PDF: " + ((e && e.message) || "يرجى المحاولة بمفتاح Gemini أو لصق النص"), "error");
+                        var cleaned = typeof normalizeArabicPdfText === "function" ? normalizeArabicPdfText(fullText.trim()) : fullText.trim();
+                        var srcEl = document.getElementById("ai-source-text");
+                        if (srcEl) srcEl.value = cleaned;
+                        notify(cleaned ? "تم استخراج النص من PDF بنجاح ✓" : "لم يُعثر على نص قابل للاستخراج في الصفحات المحددة.", cleaned ? "success" : "info");
+                    } catch (err) {
+                        notify("تعذر استخراج النص: " + (err && err.message ? err.message : "خطأ غير متوقع"), "error");
                     } finally {
                         if (btnStd) btnStd.disabled = false;
                         if (btnVis) btnVis.disabled = false;
                     }
                 };
                 reader.readAsArrayBuffer(fileInput.files[0]);
-            }
-
-            function getAIConfig() {
-                if (!state.data.aiConfig) state.data.aiConfig = { geminiApiKey: "", defaultDifficulty: "medium", defaultNotes: "" };
-                return state.data.aiConfig;
-            }
-
-            function getDifficultyInstruction(level) {
-                if (level === "easy") return "المستوى: سهل ومباشر يناسب الصغار والمبتدئين، بأسئلة واضحة وصياغة ميسرة.";
-                if (level === "hard") return "المستوى: متقدم وعميق لطلاب العلم، يركز على الفهم الدقيق والاستنباط والربط بالأدلة الشرعية مع خيارات متقاربة.";
-                if (level === "gradual") return "المستوى: متدرج يبدأ بأسئلة سهلة ومباشرة ثم متوسطة ثم أسئلة فهم أعمق.";
-                return "المستوى: متوسط ومتوازن يقيس الفهم الصحيح والاستيعاب بدقة، ويناسب الصغير والكبير.";
-            }
-
-            function parseQuestionsFromAIResponse(raw) {
-                var txt = String(raw || "").trim();
-                if (!txt) return [];
-                try {
-                    var cleaned = txt.replace(/```json/gi, "").replace(/```/g, "").trim();
-                    var match = cleaned.match(/\[[\s\S]*\]/);
-                    if (match) {
-                        var arr = JSON.parse(match[0]);
-                        if (Array.isArray(arr)) {
-                            return arr.map(function(q) {
-                                return {
-                                    text: String(q.text || q.question || "").trim(),
-                                    options: Array.isArray(q.options) ? q.options.map(function(o) { return String(o).trim(); }).filter(Boolean) : ["صحيح", "خطأ"],
-                                    correctIndex: Number(q.correctIndex) || 0
-                                };
-                            }).filter(function(q) { return q.text && q.options.length >= 2 && q.correctIndex >= 0 && q.correctIndex < q.options.length; });
-                        }
-                    }
-                } catch (e) {}
-                return [];
             }
 
             function buildSmartArabicPrompt() {

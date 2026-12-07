@@ -2822,16 +2822,84 @@
             }
 
             var cloudWriteQueue = Promise.resolve();
-            function syncStateToCloud() {
+            var pendingCloudWrites = 0;
+            var lastLocalMutationAt = 0;
+
+            function setCloudStatusPill(text, tone) {
+                var pill = document.getElementById("cloud-status-pill");
+                if (!pill) return;
+                pill.textContent = text;
+                if (tone === "saving") {
+                    pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-500/25 text-sky-100 border border-sky-300/40";
+                } else if (tone === "error") {
+                    pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/30 text-red-100 border border-red-300/50";
+                } else if (tone === "local") {
+                    pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-100 border border-amber-400/40";
+                } else {
+                    pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40";
+                }
+            }
+
+            function sanitizeCloudValue(val) {
+                if (typeof val === "string") {
+                    if (val.indexOf("data:") === 0 && val.length > 32768) return "";
+                    return val;
+                }
+                if (Array.isArray(val)) return val.map(sanitizeCloudValue);
+                if (val && typeof val === "object") {
+                    var out = {};
+                    Object.keys(val).forEach(function(k) {
+                        if (val[k] !== undefined) out[k] = sanitizeCloudValue(val[k]);
+                    });
+                    return out;
+                }
+                return val;
+            }
+
+            function syncStateToCloud(partialFields) {
+                lastLocalMutationAt = Date.now();
                 saveLocalState();
                 if (!state.cloudConnected || !state.db || !state.fbFS) return Promise.resolve(false);
                 var payload;
-                try { payload = JSON.parse(JSON.stringify(state.data)); }
-                catch (e) { return Promise.resolve(false); }
+                try {
+                    payload = sanitizeCloudValue(JSON.parse(JSON.stringify(partialFields || state.data)));
+                } catch (e) { return Promise.resolve(false); }
+
+                pendingCloudWrites++;
+                setCloudStatusPill("جاري الحفظ سحابياً...", "saving");
+                var docRef = state.fbFS.doc(state.db, "mosque_platform_v7", "global_state");
+
                 cloudWriteQueue = cloudWriteQueue.then(function() {
-                    return state.fbFS.setDoc(state.fbFS.doc(state.db, "mosque_platform_v7", "global_state"), payload);
-                }).then(function() { return true; }).catch(function() { return false; });
+                    if (partialFields && state.cloudDocExists && typeof state.fbFS.updateDoc === "function") {
+                        return state.fbFS.updateDoc(docRef, payload);
+                    }
+                    return state.fbFS.setDoc(docRef, payload, { merge: true });
+                }).then(function() {
+                    state.cloudDocExists = true;
+                    pendingCloudWrites = Math.max(0, pendingCloudWrites - 1);
+                    if (pendingCloudWrites === 0) setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                    return true;
+                }).catch(function(err) {
+                    pendingCloudWrites = Math.max(0, pendingCloudWrites - 1);
+                    console.error("Cloud sync failed:", err);
+                    setCloudStatusPill("⚠️ تعذر الحفظ السحابي", "error");
+                    var msg = (err && err.message) ? err.message : "تحقق من اتصال الإنترنت";
+                    notify("⚠️ تعذر الحفظ في السحابة: " + msg, "error");
+                    return false;
+                });
                 return cloudWriteQueue;
+            }
+
+            function syncStudentToCloud(studentEmail) {
+                var key = emailToKey(studentEmail);
+                var stu = state.data.students && state.data.students[key];
+                if (!key || !stu) return syncStateToCloud();
+                if (state.cloudDocExists && typeof state.fbFS.updateDoc === "function") {
+                    var fields = {};
+                    fields["students." + key] = stu;
+                    return syncStateToCloud(fields);
+                }
+                return syncStateToCloud();
             }
 
             async function initFirebaseCloud() {
@@ -2877,7 +2945,15 @@
                     }
 
                     fsMod.onSnapshot(fsMod.doc(db, "mosque_platform_v7", "global_state"), function(snap) {
+                        var meta = snap.metadata || {};
+                        if (pendingCloudWrites > 0 || meta.hasPendingWrites) {
+                            return;
+                        }
+                        if (meta.fromCache && lastLocalMutationAt > 0 && (Date.now() - lastLocalMutationAt < 15000)) {
+                            return;
+                        }
                         if (snap.exists()) {
+                            state.cloudDocExists = true;
                             var remote = snap.data();
                             if (remote) {
                                 state.data = remote;
@@ -4728,7 +4804,7 @@
                 if (ctx.kind === "homework") st.homeworkResults[ctx.targetId] = record;
                 else st.examResults[ctx.targetId] = record;
 
-                syncStateToCloud();
+                syncStudentToCloud(st.email);
 
                 clearHomeworkLockState();
                 state.runnerContext = null;
@@ -6683,7 +6759,7 @@
                     }
 
                     if (lesson.homeworkQuestions && lesson.homeworkQuestions.length > 0) {
-                        syncStateToCloud();
+                        syncStudentToCloud(st.email);
                         renderStudentSummaryBar();
                         notify("تم إتمام الدرس! ننتقل الآن إلى مراجعة وواجب اليوم", "success");
                         startQuizRunner("homework", lesson.id, "واجب: " + lesson.title, lesson.book, lesson.homeworkQuestions);
@@ -6691,7 +6767,7 @@
                         st.homeworkResults[lesson.id] = {
                             title: "إتمام: " + lesson.title, book: lesson.book, score: 1, total: 1, percentage: 100, submittedAt: new Date().toISOString(), answersDetail: []
                         };
-                        syncStateToCloud();
+                        syncStudentToCloud(st.email);
                         renderStudentSummaryBar();
                         notify("تم إتمام الدرس وفتح الدرس التالي بنجاح!", "success");
                         switchStudentTab("lessons");
@@ -6974,6 +7050,7 @@
                     var lessonObj = {
                         id: id,
                         published: isNowPublished,
+                        forceShowNow: existing ? !!existing.forceShowNow : false,
                         publishedAt: publishedAtVal,
                         deadlineDays: parseInt(document.getElementById("lesson-field-deadline-days").value, 10) || 2,
                         weekdayName: document.getElementById("lesson-field-weekday").value || "السبت",
@@ -7887,9 +7964,11 @@
                     if (extendDlBtn) {
                         var lExt = state.data.lessons.find(function(x) { return x.id === extendDlBtn.getAttribute("data-extend-lesson-deadline"); });
                         if (lExt) {
+                            lExt.published = true;
+                            lExt.forceShowNow = true;
                             lExt.publishedAt = new Date().toISOString();
-                            if (!lExt.deadlineDays) lExt.deadlineDays = 2;
-                            syncStateToCloud(); renderAdminLessons();
+                            lExt.deadlineDays = Math.max(2, Number(lExt.deadlineDays) || 2);
+                            syncStateToCloud({ lessons: state.data.lessons }); renderAdminLessons();
                             notify("تم تمديد مهلة واجب الدرس يومين إضافيين (48 ساعة من الآن) ⏰", "success");
                         }
                         return;

@@ -112,9 +112,9 @@
             </div>
 
             <div class="flex items-center gap-2">
-                <span id="cloud-status-pill" class="hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-emerald-100 border border-white/20">
+                <button type="button" id="cloud-status-pill" title="اضغط لتحديث البيانات فوراً من السحابة" class="inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-emerald-100 border border-white/20 cursor-pointer hover:bg-white/20 transition-all">
                     وضع محلي
-                </span>
+                </button>
                 <button type="button" id="btn-corner-admin-login" title="دخول الإدارة" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-100/80 hover:text-white text-[10px] font-bold cursor-pointer border border-white/15">
                     🔐 الإدارة
                 </button>
@@ -610,6 +610,18 @@
             <button type="button" data-ad-tab="students" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm text-slate-600 hover:bg-slate-100 cursor-pointer">👥 الطلاب (<span id="admin-students-count-badge">0</span>)</button>
             <button type="button" data-ad-tab="settings" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm text-slate-600 hover:bg-slate-100 cursor-pointer">🏛️ الإعدادات</button>
         </nav>
+
+        <!-- تنبيه فوري في أعلى لوحة المدير لطلبات التسجيل الجديدة (يظهر في كل التبويبات تلقائياً) -->
+        <div id="admin-global-pending-banner" class="hidden-view bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 shadow-sm space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-xs sm:text-sm font-extrabold text-[#92400E] flex items-center gap-1.5">
+                    <span>🔔</span><span>طلبات دخول طلاب جديدة بانتظار موافقتك (أول مرة فقط):</span>
+                    <span id="admin-global-pending-count" class="px-2 py-0.5 rounded-full bg-amber-200 text-[#92400E] text-xs font-extrabold">0</span>
+                </h3>
+                <button type="button" data-ad-tab="students" class="ad-jump-students-btn btn-tap px-3 py-1 rounded-lg bg-white border border-amber-300 text-[#92400E] text-[11px] font-extrabold cursor-pointer">فتح تبويب الطلاب ←</button>
+            </div>
+            <div id="admin-global-pending-list" class="space-y-2"></div>
+        </div>
 
         <!-- 2.0 لوحة الملخص الإداري -->
         <section id="ad-panel-overview" class="ad-panel space-y-4">
@@ -2349,7 +2361,7 @@
                     var wDay = FOUR_WEEK_DAYS[i % 4];
                     var s = sched && sched[i] ? sched[i] : null;
                     var lessonObj = {
-                        id: "lesson_" + (mutoonEntry ? mutoonEntry.id : "bk") + "_" + Date.now() + "_" + (i + 1) + "_" + Math.floor(Math.random() * 1000),
+                        id: mutoonEntry ? ("lesson_" + mutoonEntry.id + "_d" + (i + 1)) : ("lesson_bk_" + Date.now() + "_" + (i + 1) + "_" + Math.floor(Math.random() * 1000)),
                         published: publishAll !== false,
                         publishedAt: publishAll !== false ? getScheduledIsoForSlot(i) : "",
                         deadlineDays: 2,
@@ -2400,6 +2412,77 @@
                     var s = students[k];
                     return s && ((s.completedLessons && s.completedLessons[lessonId]) || (s.homeworkResults && s.homeworkResults[lessonId]));
                 });
+            }
+
+            function recoverStudentLessonKeys(dataObj) {
+                if (!dataObj || !dataObj.students || !Array.isArray(dataObj.lessons) || !dataObj.lessons.length) return false;
+                var fixed = false;
+                var lessonById = {};
+                dataObj.lessons.forEach(function(l) { lessonById[l.id] = l; });
+
+                function matchLessonForOrphanKey(oldKey, recObj) {
+                    if (lessonById[oldKey]) return lessonById[oldKey];
+                    var recTitle = (recObj && recObj.title) ? String(recObj.title) : "";
+                    var recBook = (recObj && recObj.book) ? String(recObj.book) : "";
+                    for (var i = 0; i < dataObj.lessons.length; i++) {
+                        var l = dataObj.lessons[i];
+                        var sameBook = !recBook || l.book === recBook || (dataObj.books && dataObj.books.length === 1);
+                        if (!sameBook) continue;
+                        var dn = Number(l.dayNumber) || 0;
+                        if (dn > 0) {
+                            if (recTitle.indexOf("الدرس " + dn + ":") !== -1 || recTitle.indexOf("الدرس " + dn + " ") !== -1) {
+                                return l;
+                            }
+                            var mOld = oldKey.match(/_(\d+)_\d+$/);
+                            var mDet = oldKey.match(/_d(\d+)$/);
+                            var mDay = oldKey.match(/^lesson_day_(\d+)$/);
+                            var parsedDn = mDet ? Number(mDet[1]) : (mOld ? Number(mOld[1]) : (mDay ? Number(mDay[1]) : 0));
+                            if (parsedDn === dn) {
+                                return l;
+                            }
+                        }
+                    }
+                    return null;
+                }
+
+                Object.keys(dataObj.students).forEach(function(sKey) {
+                    var st = dataObj.students[sKey];
+                    if (!st || typeof st !== "object") return;
+                    if (st.homeworkResults && typeof st.homeworkResults === "object") {
+                        Object.keys(st.homeworkResults).forEach(function(k) {
+                            if (!lessonById[k]) {
+                                var matched = matchLessonForOrphanKey(k, st.homeworkResults[k]);
+                                if (matched && !st.homeworkResults[matched.id]) {
+                                    st.homeworkResults[matched.id] = st.homeworkResults[k];
+                                    fixed = true;
+                                }
+                            }
+                        });
+                    }
+                    if (st.completedLessons && typeof st.completedLessons === "object") {
+                        Object.keys(st.completedLessons).forEach(function(k) {
+                            if (!lessonById[k]) {
+                                var matchedC = matchLessonForOrphanKey(k, null);
+                                if (matchedC && !st.completedLessons[matchedC.id]) {
+                                    st.completedLessons[matchedC.id] = st.completedLessons[k];
+                                    fixed = true;
+                                }
+                            }
+                        });
+                    }
+                    if (st.lessonActivity && typeof st.lessonActivity === "object") {
+                        Object.keys(st.lessonActivity).forEach(function(k) {
+                            if (!lessonById[k]) {
+                                var matchedA = matchLessonForOrphanKey(k, null);
+                                if (matchedA && !st.lessonActivity[matchedA.id]) {
+                                    st.lessonActivity[matchedA.id] = st.lessonActivity[k];
+                                    fixed = true;
+                                }
+                            }
+                        });
+                    }
+                });
+                return fixed;
             }
 
             // توحيد وتقسيم جميع الكتب تلقائياً إلى 4 أسابيع × 4 أيام (السبت إلى الثلاثاء) وإعادة أي دروس محذوفة (كالثاني والثالث) مع جدول الإظهار اليومي
@@ -2576,6 +2659,7 @@
                         });
                     }
                 });
+                if (recoverStudentLessonKeys(dataObj)) changed = true;
                 return changed;
             }
 
@@ -2646,6 +2730,8 @@
                 activeLessonId: null,
                 runnerContext: null,
                 cloudConnected: false,
+                cloudDocExists: false,
+                initialCloudSynced: false,
                 db: null,
                 auth: null,
                 fbFS: null,
@@ -2825,19 +2911,21 @@
             var pendingCloudWrites = 0;
             var lastLocalMutationAt = 0;
             var savingPillTimer = null;
+            var deferredCloudRemote = null;
+            var knownPendingKeys = {};
 
             function setCloudStatusPill(text, tone) {
                 var pill = document.getElementById("cloud-status-pill");
                 if (!pill) return;
                 pill.textContent = text;
                 if (tone === "saving") {
-                    pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-500/25 text-sky-100 border border-sky-300/40";
+                    pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-500/25 text-sky-100 border border-sky-300/40 cursor-pointer";
                 } else if (tone === "error") {
-                    pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/30 text-red-100 border border-red-300/50";
+                    pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/30 text-red-100 border border-red-300/50 cursor-pointer";
                 } else if (tone === "local") {
-                    pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-100 border border-amber-400/40";
+                    pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-100 border border-amber-400/40 cursor-pointer";
                 } else {
-                    pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40";
+                    pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40 cursor-pointer";
                 }
             }
 
@@ -2857,10 +2945,62 @@
                 return val;
             }
 
-            function syncStateToCloud(partialFields) {
+            function applyRemoteCloudState(remote) {
+                if (!remote || typeof remote !== "object") return;
+                var prevPending = Object.assign({}, knownPendingKeys);
+                state.data = remote;
+                if (!Array.isArray(state.data.books)) state.data.books = [];
+                if (!state.data.students) state.data.students = {};
+                if (!state.data.lessons) state.data.lessons = [];
+                if (!state.data.exams) state.data.exams = [];
+                if (!state.data.branding) state.data.branding = JSON.parse(JSON.stringify(INITIAL_DATA.branding));
+                if (!state.data.aiConfig) state.data.aiConfig = { geminiApiKey: "", defaultDifficulty: "medium", defaultNotes: "" };
+                var repairedCloud = normalizeAllBooksToFourByFour(state.data, false);
+                var nowRemIso = new Date().toISOString();
+                state.data.lessons.forEach(function(l) {
+                    if (l.published && !l.publishedAt) l.publishedAt = nowRemIso;
+                    if (!l.deadlineDays) l.deadlineDays = 2;
+                });
+                if (state.data.books.indexOf(state.selectedBook) === -1) state.selectedBook = state.data.books[0] || "";
+                saveLocalState();
+
+                var newPendingNames = [];
+                var curPendingMap = {};
+                Object.keys(state.data.students || {}).forEach(function(k) {
+                    var st = state.data.students[k];
+                    if (st && st.approvalStatus === "pending") {
+                        curPendingMap[k] = true;
+                        if (state.initialCloudSynced && !prevPending[k]) {
+                            newPendingNames.push(st.name || st.email || k);
+                        }
+                    }
+                });
+                knownPendingKeys = curPendingMap;
+
+                if (repairedCloud && state.initialCloudSynced && state.session && state.session.role === "admin") {
+                    syncStateToCloud({ lessons: state.data.lessons, students: state.data.students, _autoPlanBooks: state.data._autoPlanBooks });
+                }
+                try { applyBrandingUI(); } catch (e) {}
+                try { refreshSilentDataOnly(); } catch (e) {}
+                if (state.session && state.session.role === "admin" && newPendingNames.length > 0) {
+                    notify("🔔 طلب دخول جديد بانتظار موافقتك: " + newPendingNames.join("، "), "info");
+                }
+                if (!state.session && state.pendingApprovalEmail) {
+                    var pKey = emailToKey(state.pendingApprovalEmail);
+                    var pSt = state.data.students && state.data.students[pKey];
+                    if (pSt && (!pSt.approvalStatus || pSt.approvalStatus === "approved")) {
+                        completeStudentLogin(pSt.name, pSt.email);
+                    }
+                }
+            }
+
+            function syncStateToCloud(partialFields, forceMergeSet) {
                 lastLocalMutationAt = Date.now();
                 saveLocalState();
                 if (!state.cloudConnected || !state.db || !state.fbFS) return Promise.resolve(false);
+                if (!partialFields && !state.initialCloudSynced && state.cloudDocExists) {
+                    return Promise.resolve(false);
+                }
                 var payload;
                 try {
                     payload = sanitizeCloudValue(JSON.parse(JSON.stringify(partialFields || state.data)));
@@ -2874,7 +3014,7 @@
                 var docRef = state.fbFS.doc(state.db, "mosque_platform_v7", "global_state");
 
                 cloudWriteQueue = cloudWriteQueue.then(function() {
-                    var op = (partialFields && state.cloudDocExists && typeof state.fbFS.updateDoc === "function")
+                    var op = (!forceMergeSet && partialFields && state.cloudDocExists && typeof state.fbFS.updateDoc === "function")
                         ? state.fbFS.updateDoc(docRef, payload)
                         : state.fbFS.setDoc(docRef, payload, { merge: true });
                     return Promise.race([
@@ -2883,10 +3023,16 @@
                     ]);
                 }).then(function() {
                     state.cloudDocExists = true;
+                    state.initialCloudSynced = true;
                     pendingCloudWrites = Math.max(0, pendingCloudWrites - 1);
                     if (pendingCloudWrites === 0) {
                         if (savingPillTimer) { clearTimeout(savingPillTimer); savingPillTimer = null; }
                         setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                        if (deferredCloudRemote) {
+                            var rem = deferredCloudRemote;
+                            deferredCloudRemote = null;
+                            applyRemoteCloudState(rem);
+                        }
                     }
                     return true;
                 }).catch(function(err) {
@@ -2908,13 +3054,74 @@
             function syncStudentToCloud(studentEmail) {
                 var key = emailToKey(studentEmail);
                 var stu = state.data.students && state.data.students[key];
-                if (!key || !stu) return syncStateToCloud();
-                if (state.cloudDocExists && typeof state.fbFS.updateDoc === "function") {
-                    var fields = {};
-                    fields["students." + key] = stu;
-                    return syncStateToCloud(fields);
+                if (!key || !stu) return Promise.resolve(false);
+                var stuMap = {};
+                stuMap[key] = stu;
+                return syncStateToCloud({ students: stuMap }, true);
+            }
+
+            function deleteStudentFromCloud(studentEmail) {
+                var key = emailToKey(studentEmail);
+                if (!key) return Promise.resolve(false);
+                if (state.cloudConnected && state.db && state.fbFS && state.cloudDocExists && typeof state.fbFS.deleteField === "function" && typeof state.fbFS.updateDoc === "function") {
+                    lastLocalMutationAt = Date.now();
+                    saveLocalState();
+                    var docRef = state.fbFS.doc(state.db, "mosque_platform_v7", "global_state");
+                    var delObj = {};
+                    delObj["students." + key] = state.fbFS.deleteField();
+                    pendingCloudWrites++;
+                    cloudWriteQueue = cloudWriteQueue.then(function() {
+                        return state.fbFS.updateDoc(docRef, delObj);
+                    }).then(function() {
+                        pendingCloudWrites = Math.max(0, pendingCloudWrites - 1);
+                        if (pendingCloudWrites === 0) setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                        return true;
+                    }).catch(function(err) {
+                        pendingCloudWrites = Math.max(0, pendingCloudWrites - 1);
+                        console.error("Cloud delete student failed:", err);
+                        return false;
+                    });
+                    return cloudWriteQueue;
                 }
-                return syncStateToCloud();
+                saveLocalState();
+                return Promise.resolve(false);
+            }
+
+            async function pullLatestFromCloud(silent) {
+                if (!state.cloudConnected || !state.db || !state.fbFS || pendingCloudWrites > 0) return false;
+                try {
+                    var docRef = state.fbFS.doc(state.db, "mosque_platform_v7", "global_state");
+                    var snap = (typeof state.fbFS.getDocFromServer === "function")
+                        ? await state.fbFS.getDocFromServer(docRef).catch(function() { return state.fbFS.getDoc(docRef); })
+                        : await state.fbFS.getDoc(docRef);
+                    if (snap && snap.exists()) {
+                        state.cloudDocExists = true;
+                        state.initialCloudSynced = true;
+                        applyRemoteCloudState(snap.data());
+                        if (!silent) notify("تم تحديث أحدث بيانات الطلاب والدروس من السحابة ✓", "success");
+                        return true;
+                    }
+                    state.initialCloudSynced = true;
+                } catch (e) {
+                    if (!silent) notify("تعذر التحديث المباشر حالياً، تحقق من الإنترنت.", "info");
+                }
+                return false;
+            }
+
+            async function ensureInitialCloudLoaded(maxWaitMs) {
+                if (!state.cloudConnected) {
+                    var start = Date.now();
+                    var waitMs = maxWaitMs || 3000;
+                    while (!state.cloudConnected && (Date.now() - start) < 1200) {
+                        await new Promise(function(r) { setTimeout(r, 80); });
+                    }
+                }
+                if (state.cloudConnected && !state.initialCloudSynced) {
+                    await Promise.race([
+                        pullLatestFromCloud(true),
+                        new Promise(function(r) { setTimeout(r, maxWaitMs || 3500); })
+                    ]);
+                }
             }
 
             async function initFirebaseCloud() {
@@ -2936,13 +3143,9 @@
                     state.fbAuth = authMod;
                     state.cloudConnected = true;
 
-                    var pill = document.getElementById("cloud-status-pill");
-                    if (pill) {
-                        pill.textContent = "متصل بالسحابة ✓";
-                        pill.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40";
-                    }
+                    setCloudStatusPill("متصل بالسحابة ✓", "ok");
 
-                    // معالجة العودة من تسجيل جوجل عبر Redirect (للجوال وNetlify)
+                    // معالجة العودة من تسجيل جوجل عبر Redirect إن وجدت
                     try {
                         var pendingRole = "";
                         try { pendingRole = sessionStorage.getItem("mosque_pending_google_role") || ""; } catch (se) {}
@@ -2961,7 +3164,7 @@
 
                     fsMod.onSnapshot(fsMod.doc(db, "mosque_platform_v7", "global_state"), function(snap) {
                         var meta = snap.metadata || {};
-                        if (pendingCloudWrites > 0 || meta.hasPendingWrites) {
+                        if (meta.hasPendingWrites) {
                             return;
                         }
                         if (meta.fromCache && lastLocalMutationAt > 0 && (Date.now() - lastLocalMutationAt < 15000)) {
@@ -2970,59 +3173,50 @@
                         if (snap.exists()) {
                             state.cloudDocExists = true;
                             var remote = snap.data();
-                            if (remote) {
-                                state.data = remote;
-                                if (!Array.isArray(state.data.books)) state.data.books = [];
-                                if (!state.data.students) state.data.students = {};
-                                if (!state.data.lessons) state.data.lessons = [];
-                                if (!state.data.exams) state.data.exams = [];
-                                if (!state.data.branding) state.data.branding = JSON.parse(JSON.stringify(INITIAL_DATA.branding));
-                                if (!state.data.aiConfig) state.data.aiConfig = { geminiApiKey: "", defaultDifficulty: "medium", defaultNotes: "" };
-                                var repairedCloud = normalizeAllBooksToFourByFour(state.data, false);
-                                var nowRemIso = new Date().toISOString();
-                                state.data.lessons.forEach(function(l) {
-                                    if (l.published && !l.publishedAt) l.publishedAt = nowRemIso;
-                                    if (!l.deadlineDays) l.deadlineDays = 2;
-                                });
-                                if (state.data.books.indexOf(state.selectedBook) === -1) state.selectedBook = state.data.books[0] || "";
-                                saveLocalState();
-                                if (repairedCloud) {
-                                    syncStateToCloud();
-                                }
-                                applyBrandingUI();
-                                refreshSilentDataOnly();
-                                if (!state.session && state.pendingApprovalEmail) {
-                                    var pKey = emailToKey(state.pendingApprovalEmail);
-                                    var pSt = state.data.students && state.data.students[pKey];
-                                    if (pSt && (!pSt.approvalStatus || pSt.approvalStatus === "approved")) {
-                                        completeStudentLogin(pSt.name, pSt.email);
-                                    }
-                                }
+                            if (!meta.fromCache) state.initialCloudSynced = true;
+                            if (pendingCloudWrites > 0) {
+                                if (!meta.fromCache && remote) deferredCloudRemote = remote;
+                                return;
                             }
-                        } else {
-                            syncStateToCloud();
+                            applyRemoteCloudState(remote);
+                        } else if (!meta.fromCache) {
+                            state.initialCloudSynced = true;
+                            syncStateToCloud(state.data, true);
                         }
                     });
+
+                    // مزامنة تلقائية دورية وعند العودة للصفحة لضمان وصول طلبات الطلاب وتحديثاتهم دون تحديث يدوي
+                    setInterval(function() {
+                        if (!document.hidden && state.session && state.session.role === "admin") {
+                            pullLatestFromCloud(true);
+                        }
+                    }, 15000);
+                    document.addEventListener("visibilitychange", function() {
+                        if (!document.hidden && state.session) pullLatestFromCloud(true);
+                    });
+                    window.addEventListener("focus", function() {
+                        if (state.session) pullLatestFromCloud(true);
+                    });
                 } catch (e) {
-                    var pillErr = document.getElementById("cloud-status-pill");
-                    if (pillErr) {
-                        pillErr.textContent = "وضع محلي ✓";
-                        pillErr.className = "hidden sm:inline-block text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-100 border border-amber-400/40";
-                    }
+                    setCloudStatusPill("وضع محلي ✓", "local");
                 }
             }
 
             function refreshSilentDataOnly() {
                 if (!state.session) {
-                    updateAuthGateUI();
+                    try { updateAuthGateUI(); } catch (e) {}
                     return;
                 }
                 if (state.session.role === "admin") {
-                    document.getElementById("admin-students-count-badge").textContent = Object.keys(state.data.students || {}).length;
-                    if (state.adminTab === "overview") renderAdminOverview();
-                    else if (state.adminTab === "lessons") renderAdminLessons();
-                    else if (state.adminTab === "exams") renderAdminExams();
-                    else if (state.adminTab === "students") renderAdminStudentsSection();
+                    try {
+                        var badgeEl = document.getElementById("admin-students-count-badge");
+                        if (badgeEl) badgeEl.textContent = Object.keys(state.data.students || {}).length;
+                        renderAdminPendingApprovals();
+                        if (state.adminTab === "overview") renderAdminOverview();
+                        else if (state.adminTab === "lessons") renderAdminLessons();
+                        else if (state.adminTab === "exams") renderAdminExams();
+                        else if (state.adminTab === "students") renderAdminStudentsSection();
+                    } catch (errAd) { console.error("Admin refresh error:", errAd); }
                 } else if (state.session.role === "student") {
                     if (!state.runnerContext) {
                         renderStudentBookTabs();
@@ -3211,10 +3405,11 @@
                     return;
                 }
                 if (roleMode === "student") {
-                    completeStudentLogin(rawName || "طالب علم", cleanEmail);
+                    await completeStudentLogin(rawName || "طالب علم", cleanEmail);
                     return;
                 }
 
+                await ensureInitialCloudLoaded(3500);
                 var gName = rawName || "مدير الحلقة";
                 var acc = state.data.adminAccount;
                 if (!acc) {
@@ -3232,7 +3427,7 @@
                     saveDeviceAdmin(gName, cleanEmail);
                     state.session = { role: "admin", email: cleanEmail, name: gName };
                     saveSession();
-                    syncStateToCloud();
+                    syncStateToCloud({ adminAccount: state.data.adminAccount, branding: state.data.branding });
                     applyBrandingUI();
                     notify("تم تسجيلك ودخولك كمدير بحساب جوجل بنجاح!", "success");
                     refreshCurrentView();
@@ -3244,7 +3439,7 @@
                 if (matchesPrimary || matchesLinked) {
                     if (!acc.googleEmail) {
                         acc.googleEmail = cleanEmail;
-                        syncStateToCloud();
+                        syncStateToCloud({ adminAccount: state.data.adminAccount });
                     }
                     saveDeviceAdmin(acc.name || gName, acc.email || cleanEmail);
                     state.session = { role: "admin", email: acc.email || cleanEmail, name: acc.name || gName };
@@ -3270,7 +3465,7 @@
                         return;
                     }
                     acc.googleEmail = cleanEmail;
-                    syncStateToCloud();
+                    syncStateToCloud({ adminAccount: state.data.adminAccount });
                     saveDeviceAdmin(acc.name || gName, acc.email);
                     state.session = { role: "admin", email: acc.email, name: acc.name || gName };
                     saveSession();
@@ -3300,16 +3495,13 @@
                     }
                 } catch (err) {
                     var code = (err && err.code) ? String(err.code) : "";
-                    if ((code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") && state.fbAuth.signInWithRedirect) {
-                        try {
-                            try { sessionStorage.setItem("mosque_pending_google_role", roleMode); } catch (se) {}
-                            notify("جاري التحويل لصفحة Google لتسجيل الدخول...", "info");
-                            await state.fbAuth.signInWithRedirect(state.auth, provider);
-                            return;
-                        } catch (re) {
-                            showGoogleDiagnosticHint(hintBox, re, roleMode);
-                            return;
+                    if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") {
+                        if (hintBox) {
+                            hintBox.classList.remove("hidden-view");
+                            hintBox.innerHTML = '⚠️ المتصفح (مثل أوبرا أو الجوال) منع نافذة جوجل المنبثقة. <br><strong>الحل:</strong> اسمح بالنوافذ المنبثقة لهذا الموقع وأعد المحاولة، أو استخدم الدخول بالبريد الإلكتروني وكلمة المرور أعلاه مباشرة دون أي مشاكل.';
                         }
+                        notify("المتصفح منع نافذة جوجل المنبثقة — اسمح بها أو ادخل بالبريد وكلمة المرور أعلاه.", "info");
+                        return;
                     }
                     showGoogleDiagnosticHint(hintBox, err, roleMode);
                 }
@@ -3354,11 +3546,13 @@
                 if (box) box.classList.add("hidden-view");
             }
 
-            function completeStudentLogin(name, email) {
+            async function completeStudentLogin(name, email) {
                 var cleanEmail = String(email || "").trim().toLowerCase();
                 var cleanName = String(name || "").trim();
                 var key = emailToKey(cleanEmail);
                 var nowIso = new Date().toISOString();
+
+                await ensureInitialCloudLoaded(3500);
 
                 if (!state.data.students[key]) {
                     state.data.students[key] = ensureStudentStructure({
@@ -3369,7 +3563,7 @@
                         lastActiveAt: nowIso,
                         loginCount: 0
                     }, cleanName, cleanEmail);
-                    syncStateToCloud();
+                    syncStudentToCloud(cleanEmail);
                     showStudentPendingBox(cleanName, cleanEmail);
                     notify("تم إرسال طلب التسجيل للمدير للموافقة عليه (أول مرة فقط).", "info");
                     return;
@@ -3377,7 +3571,7 @@
 
                 var st = ensureStudentStructure(state.data.students[key], cleanName, cleanEmail);
                 if (st.approvalStatus === "pending") {
-                    syncStateToCloud();
+                    syncStudentToCloud(cleanEmail);
                     showStudentPendingBox(st.name || cleanName, cleanEmail);
                     notify("حسابك لا يزال بانتظار موافقة المدير.", "info");
                     return;
@@ -3396,7 +3590,7 @@
                 saveDeviceAccount(st.name, cleanEmail);
                 state.session = { role: "student", email: cleanEmail, name: st.name, key: key };
                 saveSession();
-                syncStateToCloud();
+                syncStudentToCloud(cleanEmail);
                 notify("مرحباً بك يا " + state.session.name + " في حلقات العلم!", "success");
                 refreshCurrentView();
             }
@@ -3434,8 +3628,8 @@
                 if (state.session.role === "admin") {
                     adPortal.classList.remove("hidden-view");
                     adMobNav.classList.remove("hidden-view");
-                    renderAdminDashboard();
-                    switchAdminTab(state.adminTab || "overview");
+                    try { renderAdminDashboard(); } catch (errAdDash) { console.error("Admin dash render err:", errAdDash); }
+                    try { switchAdminTab(state.adminTab || "overview"); } catch (errAdTab) { console.error("Admin tab render err:", errAdTab); }
                 } else {
                     var stKey = state.session.key || emailToKey(state.session.email);
                     var stEntry = state.data.students && state.data.students[stKey];
@@ -3505,7 +3699,7 @@
                 } else if (flagName) {
                     act[flagName] = true;
                 }
-                syncStateToCloud();
+                syncStudentToCloud(st.email);
             }
 
             var WEEKDAY_NAMES = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
@@ -4065,7 +4259,7 @@
 
             function renderStudentPortal() {
                 if (state.selectedBook && (!state.data._autoPlanBooks || Number(state.data._autoPlanBooks[state.selectedBook] || 0) < 11)) {
-                    if (normalizeAllBooksToFourByFour(state.data, false)) syncStateToCloud();
+                    normalizeAllBooksToFourByFour(state.data, false);
                 }
                 renderStudentBookTabs();
                 renderStudentSummaryBar();
@@ -4448,7 +4642,7 @@
                     } else {
                         alreadyViewed.viewedAt = new Date().toISOString();
                     }
-                    syncStateToCloud();
+                    syncStudentToCloud(st.email);
                 }
 
                 document.getElementById("reader-day-badge").textContent = getLessonDisplayDay(lesson) + " • الأسبوع " + lesson.weekNumber;
@@ -5138,13 +5332,20 @@
 
             function renderAdminDashboard() {
                 var stCount = Object.keys(state.data.students || {}).length;
-                document.getElementById("admin-students-count-badge").textContent = stCount;
-                renderAdminOverview();
-                renderAdminLessons();
-                renderAdminExams();
-                refreshAITargetDropdown();
-                renderAdminStudentsSection();
-                loadBrandingSettingsForm();
+                var badgeEl = document.getElementById("admin-students-count-badge");
+                if (badgeEl) badgeEl.textContent = stCount;
+                var tasks = [
+                    renderAdminOverview,
+                    renderAdminPendingApprovals,
+                    renderAdminLessons,
+                    renderAdminExams,
+                    refreshAITargetDropdown,
+                    renderAdminStudentsSection,
+                    loadBrandingSettingsForm
+                ];
+                tasks.forEach(function(fn) {
+                    try { fn(); } catch (errSub) { console.error("Admin sub-render error:", errSub); }
+                });
             }
 
             var selectedMutoonBookId = null;
@@ -5220,7 +5421,7 @@
 
                 state.adminSelectedBook = book.title;
                 state.adminSelectedWeek = "ALL";
-                syncStateToCloud();
+                syncStateToCloud({ books: state.data.books, lessons: state.data.lessons, _autoPlanBooks: state.data._autoPlanBooks });
                 closeModal("modal-add-book");
                 renderAdminLessons();
                 renderAdminOverview();
@@ -5250,7 +5451,7 @@
                 state.adminSelectedBook = state.data.books[0] || "ALL";
                 state.adminSelectedWeek = "ALL";
 
-                syncStateToCloud();
+                syncStateToCloud({ books: state.data.books, lessons: state.data.lessons, exams: state.data.exams });
                 renderAdminLessons();
                 renderAdminExams();
                 renderAdminOverview();
@@ -5453,19 +5654,17 @@
                 var box = document.getElementById("admin-pending-students-box");
                 var listEl = document.getElementById("admin-pending-students-list");
                 var cntEl = document.getElementById("admin-pending-students-count");
-                if (!box || !listEl) return;
+                var gBanner = document.getElementById("admin-global-pending-banner");
+                var gList = document.getElementById("admin-global-pending-list");
+                var gCnt = document.getElementById("admin-global-pending-count");
 
                 var pending = Object.values(state.data.students || {}).filter(function(s) {
                     return s && s.approvalStatus === "pending";
                 });
                 if (cntEl) cntEl.textContent = pending.length;
-                if (pending.length === 0) {
-                    box.classList.add("hidden-view");
-                    listEl.innerHTML = "";
-                    return;
-                }
-                box.classList.remove("hidden-view");
-                listEl.innerHTML = pending.map(function(s) {
+                if (gCnt) gCnt.textContent = pending.length;
+
+                var cardsHtml = pending.map(function(s) {
                     return '<div class="p-3 rounded-xl bg-white border border-amber-200 flex flex-wrap items-center justify-between gap-2">' +
                         '<div class="min-w-0">' +
                             '<p class="text-xs sm:text-sm font-extrabold text-slate-900">' + esc(s.name) + '</p>' +
@@ -5477,6 +5676,22 @@
                         '</div>' +
                     '</div>';
                 }).join("");
+
+                if (pending.length === 0) {
+                    if (box) box.classList.add("hidden-view");
+                    if (listEl) listEl.innerHTML = "";
+                    if (gBanner) gBanner.classList.add("hidden-view");
+                    if (gList) gList.innerHTML = "";
+                    return;
+                }
+                if (box && listEl) {
+                    box.classList.remove("hidden-view");
+                    listEl.innerHTML = cardsHtml;
+                }
+                if (gBanner && gList) {
+                    gBanner.classList.remove("hidden-view");
+                    gList.innerHTML = cardsHtml;
+                }
             }
 
             function renderAdminStudentsSection() {
@@ -5508,8 +5723,8 @@
             }
 
             function getRollcallLessonIsoDate(lesson) {
-                if (lesson && lesson.publishAt) {
-                    var d = new Date(lesson.publishAt);
+                if (lesson && lesson.publishedAt) {
+                    var d = new Date(lesson.publishedAt);
                     if (!isNaN(d.getTime())) {
                         return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
                     }
@@ -5525,7 +5740,7 @@
                 var now = Date.now();
                 var latestArrived = null;
                 lessons.forEach(function(l) {
-                    var t = l.publishAt ? new Date(l.publishAt).getTime() : 0;
+                    var t = l.publishedAt ? new Date(l.publishedAt).getTime() : 0;
                     if (!t || t <= now) latestArrived = l;
                 });
                 var picked = latestArrived || lessons[0];
@@ -6618,6 +6833,7 @@
                     var email = document.getElementById("input-admin-email").value.trim().toLowerCase();
                     var pass = document.getElementById("input-admin-password").value.trim();
 
+                    await ensureInitialCloudLoaded(3500);
                     if (state.data.adminAccount) {
                         var acc = state.data.adminAccount;
                         var hashed = await hashAdminPassword(pass);
@@ -6628,7 +6844,7 @@
                             if (!acc.passwordHash) {
                                 acc.passwordHash = hashed;
                                 delete acc.password;
-                                syncStateToCloud();
+                                syncStateToCloud({ adminAccount: state.data.adminAccount });
                             }
                             saveDeviceAdmin(acc.name, acc.email);
                             state.session = { role: "admin", email: acc.email, name: acc.name };
@@ -6650,7 +6866,7 @@
                         saveDeviceAdmin(name, email);
                         state.session = { role: "admin", email: email, name: name };
                         saveSession();
-                        syncStateToCloud();
+                        syncStateToCloud({ adminAccount: state.data.adminAccount, branding: state.data.branding });
                         applyBrandingUI();
                         notify("تم تسجيلك كمدير للمنصة بنجاح!", "success");
                         refreshCurrentView();
@@ -6708,7 +6924,7 @@
                     st.lastActiveAt = new Date().toISOString();
 
                     if (st.homeworkResults && st.homeworkResults[lesson.id]) {
-                        syncStateToCloud();
+                        syncStudentToCloud(st.email);
                         renderStudentSummaryBar();
                         notify("لقد حللت واجب هذا الدرس سابقاً — نعرض لك مراجعة الأسئلة وإجاباتك", "info");
                         openSavedSubmissionReview(st.homeworkResults[lesson.id]);
@@ -7058,9 +7274,8 @@
                         state.data.lessons.push(lessonObj);
                     }
 
-                    syncStateToCloud();
+                    syncStateToCloud({ lessons: state.data.lessons });
                     closeModal("modal-lesson-form");
-                    renderAdminLessons();
                     renderAdminOverview();
                     notify("تم حفظ الدرس اليومي (المتن والشرح) بنجاح!", "success");
                 });
@@ -7203,7 +7418,7 @@
                         published: document.getElementById("exam-field-published").checked,
                         book: book, type: type, periodNumber: period, title: title, questions: compiledQs
                     });
-                    syncStateToCloud();
+                    syncStateToCloud({ exams: state.data.exams });
                     closeModal("modal-exam-form");
                     renderAdminExams();
                     renderAdminOverview();
@@ -7235,7 +7450,7 @@
                         var ex = state.data.exams.find(function(x) { return x.id === exId; });
                         if (ex && state.aiParsedOutput.kind === "questions") {
                             ex.questions = (ex.questions || []).concat(state.aiParsedOutput.questions);
-                            syncStateToCloud(); switchAdminTab("exams");
+                            syncStateToCloud({ exams: state.data.exams }); switchAdminTab("exams");
                             notify("تمت إضافة الأسئلة إلى الاختبار بنجاح!", "success");
                         } else notify("لا يمكن إضافة نص خلاصة داخل اختبار، اختر درساً أو الصق أسئلة JSON.", "error");
                         return;
@@ -7263,7 +7478,7 @@
                     } else {
                         lesson.homeworkQuestions = lesson.homeworkQuestions.concat(state.aiParsedOutput.questions);
                     }
-                    syncStateToCloud(); switchAdminTab("lessons");
+                    syncStateToCloud({ books: state.data.books, lessons: state.data.lessons }); switchAdminTab("lessons");
                     notify("تم اعتماد المخرجات في الدرس بنجاح!", "success");
                 });
 
@@ -7287,7 +7502,7 @@
                         if (found) found.status = "حضور";
                         else st.attendanceHistory.push({ date: dateLabel, status: "حضور" });
                     });
-                    syncStateToCloud();
+                    syncStateToCloud({ students: state.data.students });
                     renderAdminStudentsSection();
                     notify("تم تحضير جميع الطلاب (" + students.length + ") ليوم " + dateLabel + " ✓", "success");
                 });
@@ -7309,7 +7524,7 @@
                     state.data.students[key] = ensureStudentStructure({
                         name: nm, email: em, registeredAt: new Date().toISOString(), lastActiveAt: new Date().toISOString(), loginCount: 0
                     }, nm, em);
-                    syncStateToCloud();
+                    syncStudentToCloud(em);
                     closeModal("modal-add-student-manual");
                     renderAdminStudentsSection();
                     renderAdminOverview();
@@ -7330,7 +7545,7 @@
                     state.data.adminAccount.passwordHash = await hashAdminPassword(newPass);
                     delete state.data.adminAccount.password;
                     document.getElementById("set-admin-new-pass").value = "";
-                    syncStateToCloud();
+                    syncStateToCloud({ adminAccount: state.data.adminAccount });
                     notify("تم تحديث بيانات دخول المدير بنجاح ✓", "success");
                 });
 
@@ -7353,7 +7568,7 @@
                     var stampF = document.getElementById("input-mosque-stamp").files[0];
                     if (logoF) state.data.branding.logoData = await readFileAsDataURL(logoF);
                     if (stampF) state.data.branding.stampData = await readFileAsDataURL(stampF);
-                    syncStateToCloud(); applyBrandingUI(); loadBrandingSettingsForm();
+                    syncStateToCloud({ branding: state.data.branding, adminAccount: state.data.adminAccount }); applyBrandingUI(); loadBrandingSettingsForm();
                     notify("تم حفظ اسم المشرف وشعار المسجد والختم الرسمي!", "success");
                 });
 
@@ -7365,7 +7580,7 @@
                         cfg.geminiApiKey = document.getElementById("set-gemini-api-key").value.trim();
                         cfg.defaultDifficulty = document.getElementById("set-ai-default-difficulty").value;
                         cfg.defaultNotes = document.getElementById("set-ai-default-notes").value.trim();
-                        syncStateToCloud();
+                        syncStateToCloud({ aiConfig: state.data.aiConfig });
                         loadBrandingSettingsForm();
                         notify(cfg.geminiApiKey ? "تم حفظ مفتاح Gemini ومزامنته سحابياً!" : "تم مسح المفتاح وحفظ الإعدادات.", "success");
                     });
@@ -7402,7 +7617,7 @@
                         var k = (document.getElementById("ai-gemini-api-key").value || "").trim();
                         var cfg = getAIConfig();
                         cfg.geminiApiKey = k;
-                        syncStateToCloud();
+                        syncStateToCloud({ aiConfig: state.data.aiConfig });
                         loadBrandingSettingsForm();
                         notify(k ? "تم حفظ المفتاح سحابياً بنجاح!" : "تم مسح المفتاح.", "success");
                     });
@@ -7415,7 +7630,7 @@
                         if (!k) { notify("أدخل مفتاح Gemini API أولاً.", "error"); return; }
                         var cfg = getAIConfig();
                         cfg.geminiApiKey = k;
-                        syncStateToCloud();
+                        syncStateToCloud({ aiConfig: state.data.aiConfig });
                         loadBrandingSettingsForm();
                         document.getElementById("lhw-ai-key-box").classList.add("hidden-view");
                         notify("تم حفظ المفتاح سحابياً! يمكنك الآن التوليد مباشرة.", "success");
@@ -7489,15 +7704,27 @@
                         if (!Array.isArray(lesson.homeworkQuestions)) lesson.homeworkQuestions = [];
                         if (mode === "replace") lesson.homeworkQuestions = JSON.parse(JSON.stringify(lessonAiGeneratedQs));
                         else lesson.homeworkQuestions = lesson.homeworkQuestions.concat(JSON.parse(JSON.stringify(lessonAiGeneratedQs)));
-                        syncStateToCloud();
+                        syncStateToCloud({ lessons: state.data.lessons });
                         closeModal("modal-lesson-ai-hw");
                         renderAdminLessons();
                         notify("تم اعتماد " + lessonAiGeneratedQs.length + " أسئلة لواجب الدرس بنجاح!", "success");
                     });
                 }
 
+                var pillRefreshBtn = document.getElementById("cloud-status-pill");
+                if (pillRefreshBtn) {
+                    pillRefreshBtn.addEventListener("click", function() {
+                        pullLatestFromCloud(false);
+                    });
+                }
+
                 // تفويض النقرات الديناميكية
                 document.addEventListener("click", async function(e) {
+                    var jumpStudentsBtn = e.target.closest(".ad-jump-students-btn");
+                    if (jumpStudentsBtn) {
+                        switchAdminTab("students");
+                        return;
+                    }
                     var copyDomBtn = e.target.closest("[data-copy-auth-domain]");
                     if (copyDomBtn) {
                         copyTextFallback(copyDomBtn.getAttribute("data-copy-auth-domain"));
@@ -7593,7 +7820,7 @@
                             stRcClr.attendanceHistory = stRcClr.attendanceHistory.filter(function(h) { return h.date !== clrDateLbl; });
                             var lastRec = stRcClr.attendanceHistory.length ? stRcClr.attendanceHistory[stRcClr.attendanceHistory.length - 1] : null;
                             stRcClr.attendance = lastRec ? lastRec.status : "";
-                            syncStateToCloud();
+                            syncStudentToCloud(stRcClr.email);
                             renderAdminRollcallList();
                             renderAdminStudentsTable();
                         }
@@ -7617,7 +7844,7 @@
                                 if (foundRc) foundRc.status = rcp[1];
                                 else stRc.attendanceHistory.push({ date: dateLbl, status: rcp[1] });
                             }
-                            syncStateToCloud();
+                            syncStudentToCloud(stRc.email);
                             renderAdminRollcallList();
                             renderAdminStudentsTable();
                         }
@@ -7661,7 +7888,7 @@
                             var found = stAtt.attendanceHistory.find(function(h) { return h.date === todayStr; });
                             if (found) found.status = ap[1];
                             else stAtt.attendanceHistory.push({ date: todayStr, status: ap[1] });
-                            syncStateToCloud();
+                            syncStudentToCloud(stAtt.email);
                             renderAdminStudentsSection();
                             renderInspectedStudentModal(stAtt.email, "summary");
                             notify("تم تسجيل " + ap[1] + " لليوم", "success");
@@ -7729,7 +7956,7 @@
                             stNow.homeworkResults[lEmpty.id] = {
                                 title: "إتمام: " + lEmpty.title, book: lEmpty.book, score: 1, total: 1, percentage: 100, submittedAt: new Date().toISOString(), answersDetail: []
                             };
-                            syncStateToCloud(); renderStudentPortal();
+                            syncStudentToCloud(stNow.email); renderStudentPortal();
                             notify("تم تأكيد الإتمام وفتح الدرس التالي!", "success");
                         }
                         return;
@@ -7847,7 +8074,7 @@
                         if (!okQ) return;
                         var dp = delHwQ.getAttribute("data-del-hw-q").split("|");
                         var tl = state.data.lessons.find(function(x) { return x.id === dp[0]; });
-                        if (tl) { tl.homeworkQuestions.splice(parseInt(dp[1], 10), 1); syncStateToCloud(); renderAdminLessons(); notify("تم حذف السؤال", "info"); }
+                        if (tl) { tl.homeworkQuestions.splice(parseInt(dp[1], 10), 1); syncStateToCloud({ lessons: state.data.lessons }); renderAdminLessons(); notify("تم حذف السؤال", "info"); }
                         return;
                     }
 
@@ -7857,7 +8084,7 @@
                         if (!okEq) return;
                         var dep = delExamQ.getAttribute("data-del-exam-q").split("|");
                         var tex = state.data.exams.find(function(x) { return x.id === dep[0]; });
-                        if (tex) { tex.questions.splice(parseInt(dep[1], 10), 1); syncStateToCloud(); renderAdminExams(); notify("تم حذف السؤال من الاختبار", "info"); }
+                        if (tex) { tex.questions.splice(parseInt(dep[1], 10), 1); syncStateToCloud({ exams: state.data.exams }); renderAdminExams(); notify("تم حذف السؤال من الاختبار", "info"); }
                         return;
                     }
 
@@ -7908,7 +8135,7 @@
                             lFs.forceShowNow = true;
                             lFs.publishedAt = new Date().toISOString();
                             if (!lFs.deadlineDays) lFs.deadlineDays = 2;
-                            syncStateToCloud();
+                            syncStateToCloud({ lessons: state.data.lessons });
                             renderAdminLessons();
                             notify("⚡ تم إظهار الدرس للطلاب فوراً وبدء مهلة اليومين من الآن!", "success");
                         }
@@ -7927,7 +8154,7 @@
                             } else {
                                 lPub.forceShowNow = false;
                             }
-                            syncStateToCloud(); renderAdminLessons();
+                            syncStateToCloud({ lessons: state.data.lessons }); renderAdminLessons();
                             notify(lPub.published ? "تم إرسال الدرس للطلاب (تبدأ مهلة يومين للواجب من الآن) 👁️" : "تم إخفاء الدرس عن الطلاب 🔒", "success");
                         }
                         return;
@@ -7954,7 +8181,7 @@
                         if (stEx) {
                             ensureStudentStructure(stEx);
                             stEx.excusedDeadlines[gp[1]] = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
-                            syncStateToCloud();
+                            syncStudentToCloud(stEx.email);
                             renderAdminStudentsSection();
                             renderInspectedStudentModal(stEx.email, "answers");
                             notify("تم منح عذر للطالب وإعادة فتح الواجب له لمدة 48 ساعة 🔓", "success");
@@ -7967,7 +8194,7 @@
                         var exPub = state.data.exams.find(function(x) { return x.id === toggleExamPub.getAttribute("data-toggle-exam-publish"); });
                         if (exPub) {
                             exPub.published = !exPub.published;
-                            syncStateToCloud(); renderAdminExams();
+                            syncStateToCloud({ exams: state.data.exams }); renderAdminExams();
                             notify(exPub.published ? "تم إتاحة الاختبار للطلاب الآن 👁️" : "تم إخفاء الاختبار عن الطلاب 🔒", "success");
                         }
                         return;
@@ -7979,7 +8206,7 @@
                         if (!okL) return;
                         var did = delLessonBtn.getAttribute("data-del-lesson");
                         state.data.lessons = state.data.lessons.filter(function(x) { return x.id !== did; });
-                        syncStateToCloud(); renderAdminLessons(); renderAdminOverview(); notify("تم حذف الدرس", "info");
+                        syncStateToCloud({ lessons: state.data.lessons }); renderAdminLessons(); renderAdminOverview(); notify("تم حذف الدرس", "info");
                         return;
                     }
 
@@ -7989,7 +8216,7 @@
                         if (!okE) return;
                         var eid = delExamBtn.getAttribute("data-del-exam");
                         state.data.exams = state.data.exams.filter(function(x) { return x.id !== eid; });
-                        syncStateToCloud(); renderAdminExams(); renderAdminOverview(); notify("تم حذف الاختبار", "info");
+                        syncStateToCloud({ exams: state.data.exams }); renderAdminExams(); renderAdminOverview(); notify("تم حذف الاختبار", "info");
                         return;
                     }
 
@@ -8010,7 +8237,7 @@
                                 oldStudent.examResults = {};
                                 oldStudent.certificates = [];
                                 oldStudent.lastActiveAt = new Date().toISOString();
-                                syncStateToCloud(); closeModal("modal-student-detail"); renderAdminStudentsSection();
+                                syncStudentToCloud(oldStudent.email); closeModal("modal-student-detail"); renderAdminStudentsSection();
                                 notify("تمت إعادة ضبط تقدم الطالب.", "success");
                             }
                         }
@@ -8020,15 +8247,20 @@
                     var deleteStudentBtn = e.target.closest("[data-delete-student]");
                     if (deleteStudentBtn) {
                         var deleteEmail = deleteStudentBtn.getAttribute("data-delete-student");
+                        var delKey = emailToKey(deleteEmail);
+                        var delSt = state.data.students[delKey];
                         var okD = await showDialog({
-                            title: "حذف سجل الطالب",
-                            message: "سيتم حذف سجل الطالب وكل درجاته نهائياً. هل أنت متأكد؟",
-                            confirmText: "حذف نهائي"
+                            title: "حذف حساب طالب",
+                            message: "هل أنت متأكد من حذف الطالب (" + ((delSt && delSt.name) || deleteEmail) + ") وجميع درجاته؟ لن يتمكن من الدخول مجدداً إلا بتسجيل جديد.",
+                            confirmText: "نعم، حذف الطالب"
                         });
                         if (okD) {
-                            delete state.data.students[emailToKey(deleteEmail)];
-                            syncStateToCloud(); closeModal("modal-student-detail"); renderAdminStudentsSection(); renderAdminOverview();
-                            notify("تم حذف سجل الطالب.", "info");
+                            delete state.data.students[delKey];
+                            deleteStudentFromCloud(deleteEmail);
+                            closeModal("modal-student-detail");
+                            renderAdminStudentsSection();
+                            renderAdminOverview();
+                            notify("تم حذف سجل الطالب نهائياً.", "info");
                         }
                         return;
                     }
@@ -8040,7 +8272,7 @@
                         var appSt = state.data.students[appKey];
                         if (appSt) {
                             appSt.approvalStatus = "approved";
-                            syncStateToCloud();
+                            syncStudentToCloud(appEmail);
                             renderAdminStudentsSection();
                             renderAdminOverview();
                             notify("تم قبول الطالب («" + appSt.name + "») ويمكنه الدخول الآن ✓", "success");
@@ -8055,30 +8287,11 @@
                         var rejSt = state.data.students[rejKey];
                         if (rejSt) {
                             delete state.data.students[rejKey];
-                            syncStateToCloud();
+                            deleteStudentFromCloud(rejEmail);
                             renderAdminStudentsSection();
                             renderAdminOverview();
                             notify("تم رفض وحذف طلب التسجيل.", "info");
                         }
-                        return;
-                    }
-
-                    var delStBtn = e.target.closest("[data-delete-student]");
-                    if (delStBtn) {
-                        var delEmail = delStBtn.getAttribute("data-delete-student");
-                        var delKey = emailToKey(delEmail);
-                        var delSt = state.data.students[delKey];
-                        var okDel = await showDialog({
-                            title: "حذف حساب طالب",
-                            message: "هل أنت متأكد من حذف الطالب (" + ((delSt && delSt.name) || delEmail) + ") وجميع درجاته؟ لن يتمكن من الدخول مجدداً إلا بتسجيل جديد.",
-                            confirmText: "نعم، حذف الطالب"
-                        });
-                        if (!okDel) return;
-                        delete state.data.students[delKey];
-                        syncStateToCloud();
-                        renderAdminStudentsSection();
-                        renderAdminOverview();
-                        notify("تم حذف الطالب بنجاح.", "success");
                         return;
                     }
 

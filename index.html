@@ -187,6 +187,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
 .mosque-roll-weeknav{display:flex;align-items:center;justify-content:space-between;gap:.35rem;width:100%;flex-wrap:wrap}
 .mosque-roll-weeknav p{flex:1 1 12rem;text-align:center}
 #admin-rollcall-day-tabs>#ma-rollcall-date{max-width:100%;}
+.mosque-date-wrap{position:relative;display:inline-flex;max-width:100%;min-width:0;vertical-align:middle;direction:ltr;}
+.mosque-date-wrap.mosque-date-wide{display:flex;width:100%;}
+.mosque-date-wrap[hidden]{display:none!important;}
+.mosque-date-wrap>input{direction:ltr!important;unicode-bidi:isolate;text-align:left;min-width:8.6rem;max-width:100%;}
+.mosque-date-wrap>input[type="datetime-local"]{min-width:12rem;}
+.mosque-date-wrap>input:not(:focus){color:transparent;}
+.mosque-date-wrap>input:not(:focus)::-webkit-datetime-edit{opacity:0;}
+.mosque-date-face{position:absolute;left:.45rem;right:1.65rem;top:50%;transform:translateY(-50%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;color:#334155;font-size:.75rem;line-height:1.4;text-align:left;}
+.mosque-date-face[data-empty="true"]{color:#64748b;text-align:center;}
+.mosque-date-wrap:focus-within>.mosque-date-face{visibility:hidden;}
 </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-800">
@@ -710,7 +720,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         <!-- شريط تبويبات المدير على الشاشات الكبيرة (صف واحد أفقي أنيق) -->
         <nav class="hidden md:grid bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 grid-cols-7 gap-1.5">
-            <button type="button" data-ad-tab="overview" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm bg-[#064E3B] text-white cursor-pointer">📊 الملخص</button>
+            <button type="button" data-ad-tab="overview" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm bg-[#064E3B] text-white cursor-pointer">📊 الرئيسية</button>
             <button type="button" data-ad-tab="lessons" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm text-slate-600 hover:bg-slate-100 cursor-pointer">📚 الدروس والكتب</button>
             <button type="button" data-ad-tab="exams" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm text-slate-600 hover:bg-slate-100 cursor-pointer">🎯 الاختبارات</button>
             <button type="button" data-ad-tab="ai" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm text-slate-600 hover:bg-slate-100 cursor-pointer">🤖 جيميناي</button>
@@ -1143,7 +1153,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
     <nav id="admin-mobile-bottom-nav" class="hidden-view md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] bottom-nav-safe">
         <div class="grid grid-cols-7 gap-0.5 px-1 py-1.5">
             <button type="button" data-ad-tab="overview" class="ad-tab-btn-mob btn-tap py-1.5 px-0.5 rounded-xl font-extrabold text-[10px] bg-[#064E3B] text-white flex flex-col items-center justify-center gap-0.5 cursor-pointer">
-                <span class="text-sm leading-none">📊</span><span>الملخص</span>
+                <span class="text-sm leading-none">📊</span><span>الرئيسية</span>
             </button>
             <button type="button" data-ad-tab="lessons" class="ad-tab-btn-mob btn-tap py-1.5 px-0.5 rounded-xl font-extrabold text-[10px] text-slate-600 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
                 <span class="text-sm leading-none">📚</span><span>الدروس</span>
@@ -4374,19 +4384,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if(c) {
                     slot.innerHTML = '<form id="mosque-course-name-form" class="flex flex-wrap items-center gap-2"><strong>'+esc(c.day)+' • '+(c.attendanceOnly?'تحضير فقط':c.finished?'منتهٍ':'دورة أسبوعية')+'</strong><label class="sr-only" for="mosque-course-title">اسم الكتاب</label><input id="mosque-course-title" class="border p-2 rounded" maxlength="90" required value="'+esc(c.title)+'"><label><input type="checkbox" id="mosque-course-finished" '+(c.finished?'checked':'')+'> منتهٍ</label><button type="submit" class="px-3 py-2 rounded-xl bg-[#064E3B] text-white">حفظ اسم الكتاب وحالته</button></form>';
                 } else if (state.adminSelectedBook !== "ALL") {
-                    slot.innerHTML = '<form id="mosque-wednesday-form" class="flex flex-wrap items-center gap-2"><strong>مراجعة واختبار الأربعاء</strong><label>الأسبوع <input id="mosque-review-week" type="number" class="w-16 border p-2 rounded" min="1" max="999" required value="'+(Number(state.adminSelectedWeek)||1)+'"></label><label>التاريخ <input id="mosque-review-date" type="date" class="border p-2 rounded" required></label><button type="submit" class="px-3 py-2 rounded-xl bg-[#064E3B] text-white">تجهيز المراجعة والاختبار</button><p class="w-full">تجمع المراجعة المتون والشروح المعروضة من السبت إلى الثلاثاء. الاختبار مسودة مستقلة: أضف أسئلة تطبيقية أصعب، ثم انشرها للطلاب.</p></form>';
-                    var date = new Date(mosqueDateInYemen()+"T00:00Z");
-                    date.setUTCDate(date.getUTCDate()+(3-date.getUTCDay()+7)%7);
-                    document.getElementById("mosque-review-date").value = date.toISOString().slice(0,10);
+                    slot.innerHTML = '<form id="mosque-wednesday-form" class="flex flex-wrap items-center gap-2"><strong>مراجعة واختبار الأسبوع</strong><label>الأسبوع <input id="mosque-review-week" type="number" class="w-16 border p-2 rounded" min="1" max="999" required value="'+(Number(state.adminSelectedWeek)||1)+'"></label><label>التاريخ <input id="mosque-review-date" type="date" class="border p-2 rounded" required></label><button type="submit" class="px-3 py-2 rounded-xl bg-[#064E3B] text-white">تجهيز المراجعة والاختبار</button><p class="w-full">تجمع المراجعة المتون والشروح المعروضة من السبت إلى الثلاثاء. الاختبار مسودة مستقلة: أضف أسئلة تطبيقية أصعب، ثم انشرها للطلاب.</p></form>';
+                    var reviewBook=state.adminSelectedBook,weekField=document.getElementById("mosque-review-week"),dateField=document.getElementById("mosque-review-date");
+                    var refreshReviewDate=function(){var anchor=mosqueBookWeekAnchor(reviewBook)||mosqueWeek(mosqueDateInYemen());dateField.value=mosqueReviewDateForWeek(reviewBook,mosqueDateShift(anchor,7*((Number(weekField.value)||1)-1)))||"";};
+                    weekField.addEventListener("change",refreshReviewDate);refreshReviewDate();
                 } else slot.textContent = "الدروس اليومية: السبت–الثلاثاء، ومراجعة واختبار الأربعاء. الدورة الأسبوعية: الخميس والجمعة. اختر كتابًا لإدارة مقرره.";
             }
             function mosqueBuildWednesday(book, week, date) {
                 var sources = mosqueWeekReviewSources(book, week, false);
-                if (!Number.isInteger(week) || week < 1 || !mosqueValidWednesday(date) || !sources.length || mosqueCourseForBook(book)) return null;
+                var reviewAnchor=mosqueBookWeekAnchor(book)||mosqueWeek(date);
+                if (!Number.isInteger(week) || week < 1 || !mosqueDateValid(date) || !reviewAnchor || mosqueReviewDateForWeek(book,mosqueDateShift(reviewAnchor,7*(week-1)))!==date || !sources.length || mosqueCourseForBook(book)) return null;
                 if ((state.data.lessons || []).some(function(l){return l.book===book && Number(l.weekNumber)===week && l.isWednesdayReview;})) return null;
                 var uid = Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);
-                var lesson = {id:"wed_review_"+uid,book:book,title:"مراجعة الأربعاء - الأسبوع "+week, published:false,publishedAt:mosqueWednesdayIso(date),weekdayName:"الأربعاء",gregorianDate:date,hijriDate:getHijriDateFormatted(date),dayNumber:week*4,weekNumber:week,monthNumber:Math.ceil(week/4),isWednesdayReview:true,homeworkQuestions:[]};
-                var exam = {id:"wed_exam_"+uid,book:book,type:"weekly",periodNumber:week,title:"اختبار الأربعاء - الأسبوع "+week,questions:[],published:false,wednesdayReview:true,availableAt:mosqueWednesdayIso(date)};
+                var day=mosqueReviewDayName(date);
+                var lesson = {id:"wed_review_"+uid,book:book,title:"مراجعة "+day+" - الأسبوع "+week, published:false,publishedAt:mosqueWednesdayIso(date),weekdayName:day,gregorianDate:date,hijriDate:getHijriDateFormatted(date),dayNumber:week*4,weekNumber:week,monthNumber:Math.ceil(week/4),isWednesdayReview:true,homeworkQuestions:[]};
+                var exam = {id:"wed_exam_"+uid,book:book,type:"weekly",periodNumber:week,title:"اختبار "+day+" - الأسبوع "+week,questions:[],published:false,wednesdayReview:true,availableAt:mosqueWednesdayIso(date)};
                 return {lesson:lesson,exam:exam};
             }
             function mosqueCourseFormEvent(e) {
@@ -4407,14 +4419,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
                 var made = mosqueBuildWednesday(state.adminSelectedBook, Number(document.getElementById("mosque-review-week").value),document.getElementById("mosque-review-date").value);
                 if (!made) {
-                    notify("اختر تاريخ أربعاء لأسبوع فيه دروس يومية ولم تُنشأ مراجعته بعد.","error");
+                    notify("اختر موعد المراجعة المحدد في الإعدادات لأسبوع فيه دروس ولم تُنشأ مراجعته بعد.","error");
                     return;
                 }
                 state.data.lessons.push(made.lesson);
                 state.data.exams.push(made.exam);
                 queueCloudOps([{kind:"school-content",map:"lessons",target:made.lesson.id,record:made.lesson},{kind:"school-content",map:"exams",target:made.exam.id,record:made.exam}]);
                 renderAdminLessons(); renderAdminExams();
-                notify("جُهزت مراجعة الأربعاء ومسودة الاختبار. أضف الأسئلة ثم انشرهما.","success");
+                notify("جُهزت مراجعة الأسبوع ومسودة الاختبار. أضف الأسئلة ثم انشرهما.","success");
             }
             function mosqueSendWeeklyAssignment(lesson) {
                 if (!state.session || state.session.role !== "admin" || !lesson || !lesson.published || !isLessonVisibleToStudentToday(lesson)) return false;
@@ -4531,7 +4543,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (lesson.lessonScheduledAt) return msDay(lesson.lessonScheduledAt)||lesson.weekdayName||"السبت";
                 var course = mosqueCourseForBook(lesson.book);
                 if (course) return course.day;
-                if (lesson.isWednesdayReview) return "الأربعاء";
+                if (lesson.isWednesdayReview) return mosqueReviewDayName(mosqueIso(lesson.gregorianDate))||lesson.weekdayName||"الأربعاء";
                 if (lesson.weekdayName && WEEKDAY_NAMES.indexOf(lesson.weekdayName) !== -1) {
                     return lesson.weekdayName;
                 }
@@ -4658,14 +4670,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function mv5WeekSpan(lessons,week,exam) {
                 var w=Number(week);
                 var opts=lessons.filter(function(l){return (Number(l.weekNumber)||1)===w;});
-                var chosen=(opts.find(function(l){return !l.isWednesdayReview&&mosqueDateValid(l.gregorianDate);})||opts.find(function(l){return mosqueDateValid(l.gregorianDate);})||{}).gregorianDate;
-                if(!chosen){
-                    var dated=lessons.find(function(l){return mosqueDateValid(l.gregorianDate);});
-                    if(dated) chosen=mv5WeekIso(dated.gregorianDate,(w-(Number(dated.weekNumber)||1))*7);
-                    else if(exam) chosen=(msYemenLocal(exam.availableAt)||"").slice(0,10);
-                }
-                if(!mosqueDateValid(chosen)) return "";
-                var start=mosqueWeek(chosen),end=mv5WeekIso(start,6);
+                var selected=opts.find(function(l){return !l.isWednesdayReview;})||opts[0]||lessons[0];
+                var book=selected&&selected.book||exam&&exam.book;
+                var anchor=book?mosqueBookWeekAnchor(book):"";
+                var chosen=selected&&(Number(selected.weekNumber)||1)===w?mosqueV5LessonDate(selected):"";
+                var start=mosqueDateValid(chosen)?mosqueWeek(chosen):anchor?mosqueDateShift(anchor,(w-1)*7):"";
+                if(!start&&exam){var d=(msYemenLocal(exam.availableAt)||"").slice(0,10);if(mosqueDateValid(d))start=mosqueWeek(d);}
+                if(!mosqueDateValid(start))return "";
+                var end=mv5WeekIso(start,6);
                 return '<small class="block mt-1 font-medium opacity-90"><bdi>'+esc(start)+' – '+esc(end)+'</bdi><br>'+esc(getHijriDateFormatted(start))+' – '+esc(getHijriDateFormatted(end))+'</small>';
             }
             function mv5NormalizeQuestion(s) {
@@ -4744,8 +4756,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 mv5ExamFields("generate").disabled=!c.material || !!(mv5ExamDraft&&mv5ExamDraft.busy);
             }
             function mv5ExamExpectedOpen(book,week){
-                var anchor=mv5ExamSources(book,week).find(function(l){return mosqueDateValid(l.gregorianDate);});
-                return anchor?mv5WeekIso(mosqueWeek(anchor.gregorianDate),4)+"T21:00":"";
+                var anchor=mosqueBookWeekAnchor(book);
+                var date=anchor?mosqueReviewDateForWeek(book,mosqueDateShift(anchor,(Number(week)-1)*7)):"";
+                return date?date+"T21:00":"";
             }
             function mv5ExamPrompt(t,c) {
                 var n=mv5ExpectedExamCount(t.book);
@@ -6880,17 +6893,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var weeksSet = {};
                 bookLessons.forEach(function(l) { weeksSet[Number(l.weekNumber) || 1] = true; });
                 var weeks = Object.keys(weeksSet).map(Number).sort(function(a, b) { return a - b; });
-                if (state.adminSelectedWeek !== "ALL" && weeks.indexOf(Number(state.adminSelectedWeek)) === -1) {
-                    state.adminSelectedWeek = "ALL";
+                if (weeks.indexOf(Number(state.adminSelectedWeek)) === -1) {
+                    state.adminSelectedWeek = weeks.length ? String(weeks[0]) : "ALL";
                 }
                 var weekTabsEl = document.getElementById("admin-week-tabs");
-                var weekHtml = '<button type="button" data-ad-pick-week="ALL" class="btn-tap shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl font-extrabold text-xs cursor-pointer ' +
-                    (state.adminSelectedWeek === "ALL" ? 'bg-[#B45309] text-white' : 'bg-slate-100 hover:bg-amber-50 text-slate-700') + '">كل الأسابيع</button>';
+                var weekHtml = "";
                 weeks.forEach(function(w) {
                     var active = String(state.adminSelectedWeek) === String(w);
-                    var cnt = bookLessons.filter(function(l) { return (Number(l.weekNumber) || 1) === w; }).length;
                     weekHtml += '<button type="button" data-ad-pick-week="' + w + '" class="btn-tap shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl font-extrabold text-xs cursor-pointer ' +
-                        (active ? 'bg-[#B45309] text-white' : 'bg-slate-100 hover:bg-amber-50 text-slate-700') + '">الأسبوع ' + w + ' (' + cnt + ')' + mv5WeekSpan(bookLessons,w) + '</button>';
+                        (active ? 'bg-[#B45309] text-white' : 'bg-slate-100 hover:bg-amber-50 text-slate-700') + '">الأسبوع ' + w + mv5WeekSpan(bookLessons,w) + '</button>';
                 });
                 weekTabsEl.innerHTML = weekHtml;
 
@@ -7114,14 +7125,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 return state.rollcallDate;
             }
             function mosqueValidSession(book,d) {
-                if(!mosqueDateValid(d))return false;
+                if(!mosqueCourseDateAllowed(book,d))return false;
                 var day=new Date(d+"T00:00:00Z").getUTCDay(), c=mosqueBookInfo(book);
                 if(mosqueMode(book)==="weekly") return day===(String(c.day).includes("جمعة")||c.day===5||c.day==="friday"?5:4);
-                return day!==4&&day!==5;
+                return day===6||day<=2||mosqueReviewDateForWeek(book,mosqueWeek(d))===d;
             }
             function mosqueLastSession(book,date) {
-                var d=date;
-                for(var i=0;i<7;i++){if(mosqueValidSession(book,d))return d;d=new Date(Date.parse(d+"T00:00:00Z")-86400000).toISOString().slice(0,10);}return date;
+                return mosqueRollLastDate(book,date,"regular");
             }
                         // Weekly-course review sessions are independent from regular course attendance.
             var mosqueReviewSchedule=[
@@ -7133,12 +7143,45 @@ Check your Browserslist config to be sure that your targets are set up correctly
             ];
             function mosqueReviewCourses(){
                 var catalog=mosqueCourseCatalog();
-                return mosqueReviewSchedule.map(function(item){
+                var courses=mosqueReviewSchedule.map(function(item){
                     var c=catalog.find(function(x){return x.id===item.id;});
                     return c?Object.assign({},c,{offset:item.offset,reviewDay:item.day}):null;
                 }).filter(Boolean);
+                catalog.forEach(function(c){
+                    if(!courses.some(function(x){return x.book===c.book;})&&Object.values(mosqueV5BookConfig(c.book).reviewDates||{}).some(mosqueDateValid))courses.push(Object.assign({},c,{offset:null,reviewDay:"مراجعة مخصصة"}));
+                });
+                return courses;
             }
             function mosqueDateShift(d,n){return new Date(Date.parse(d+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);}
+            function mosqueReviewDayName(date){return mosqueDateValid(date)?["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"][new Date(date+"T00:00:00Z").getUTCDay()]:"";}
+            function mosqueDefaultReviewDate(book,weekStart){
+                if(!mosqueDateValid(weekStart))return "";
+                if(mosqueMode(book)==="daily"){
+                    var existing=(state.data.lessons||[]).find(function(l){var d=mosqueIso(l.lessonScheduledAt)||mosqueIso(l.gregorianDate);return l.book===book&&l.isWednesdayReview&&mosqueDateValid(d)&&mosqueWeek(d)===weekStart;});
+                    return existing?(mosqueIso(existing.lessonScheduledAt)||mosqueIso(existing.gregorianDate)):mosqueDateShift(weekStart,4);
+                }
+                var course=mosqueCourseForBook(book),row=course&&mosqueReviewSchedule.find(function(x){return x.id===course.id;});
+                return row?mosqueDateShift(weekStart,row.offset):"";
+            }
+            function mosqueReviewDateForWeek(book,weekStart){
+                var date=(mosqueV5BookConfig(book).reviewDates||{})[weekStart];
+                return mosqueDateValid(date)&&mosqueWeek(date)===weekStart?date:mosqueDefaultReviewDate(book,weekStart);
+            }
+            function mosqueSaveReviewDates(book,rows){
+                if(!book||!Array.isArray(rows))return false;
+                var old=mosqueV5BookConfig(book),dates=Object.assign({},old.reviewDates||{});
+                for(var row of rows){
+                    var start=row.week,date=row.date;
+                    if(!mosqueDateValid(start)||mosqueWeek(start)!==start)return false;
+                    if(date){
+                        if(!mosqueDateValid(date)||mosqueWeek(date)!==start)return false;
+                        // Daily review/collection must not share a regular lesson's result key.
+                        if(mosqueMode(book)==="daily"&&new Date(date+"T00:00:00Z").getUTCDay()!==3&&new Date(date+"T00:00:00Z").getUTCDay()!==4&&new Date(date+"T00:00:00Z").getUTCDay()!==5)return false;
+                        if(date===mosqueDefaultReviewDate(book,start))delete dates[start];else dates[start]=date;
+                    }else delete dates[start];
+                }
+                return mosqueV5SettingsWrite("courseConfig",JSON.stringify(["v5Book",book]),Object.assign({},old,{reviewDates:dates}));
+            }
             function mosqueReviewKey(book,date){return JSON.stringify([book,date,"review"]);}
             function mosqueReviewRecord(st,book,date){return (st.courseAttendance||{})[mosqueReviewKey(book,date)];}
             function mosqueReviewEligible(st,book,date){
@@ -7149,7 +7192,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function mosqueSetReview(st,book,date,status){
                 var c=mosqueReviewCourses().find(function(x){return x.book===book;});
                 if(!c||!mosqueDateValid(date)||date>attendanceTodayIso()||
-                    new Date(date+"T00:00:00Z").getUTCDay()!==(c.offset+6)%7||
+                    mosqueReviewDateForWeek(book,mosqueWeek(date))!==date||
                     !["حضور","استئذان","غياب",null].includes(status)||!state.session||state.session.role!=="admin")return false;
                 var existing=mosqueReviewRecord(st,book,date);
                 if(status===null?!existing:!mosqueReviewEligible(st,book,date))return false;
@@ -7167,20 +7210,20 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var today=attendanceTodayIso(),currentWeek=mosqueWeek(today),key=role+"ReviewWeek",start=state[key];
                 if(!mosqueDateValid(start)||start>currentWeek)start=currentWeek;
                 start=state[key]=mosqueWeek(start);
-                var courses=mosqueReviewCourses(),st=admin?null:getStudentRecord();
+                var courses=mosqueReviewCourses().filter(function(c){return !!mosqueReviewDateForWeek(c.book,start);}),st=admin?null:getStudentRecord();
                 if(!admin){
                     if(!st)return;
-                    courses=courses.filter(function(c){return mosqueReviewEligible(st,c.book,mosqueDateShift(start,c.offset))||!!mosqueReviewRecord(st,c.book,mosqueDateShift(start,c.offset));});
+                    courses=courses.filter(function(c){return mosqueReviewEligible(st,c.book,mosqueReviewDateForWeek(c.book,start))||!!mosqueReviewRecord(st,c.book,mosqueReviewDateForWeek(c.book,start));});
                 }
                 var selected=state.reviewCourseId;
                 if(!courses.some(function(c){return c.id===selected;})){
                     var offset=Math.min(4,(new Date(today+"T00:00:00Z").getUTCDay()+1)%7);
-                    selected=(courses.find(function(c){return c.offset===offset;})||courses[0]||{}).id;
+                    selected=(courses.find(function(c){return mosqueReviewDateForWeek(c.book,start)===mosqueDateShift(start,offset);})||courses[0]||{}).id;
                 }
                 if(admin)state.reviewCourseId=selected;
                 var rows=courses.map(function(c){
-                    var date=mosqueDateShift(start,c.offset);
-                    var info=esc(c.reviewDay)+" • "+esc(c.title);
+                    var date=mosqueReviewDateForWeek(c.book,start);
+                    var info=esc(mosqueReviewDayName(date))+" • "+esc(c.title);
                     if(admin)return '<button type="button" data-mr-course="'+esc(c.id)+'" aria-pressed="'+(selected===c.id)+'" class="text-right px-3 py-2 rounded-xl border text-xs font-bold '+(selected===c.id?'bg-[#064E3B] text-white border-[#064E3B]':'bg-white border-slate-200')+'">'+info+'<span class="block opacity-80"><bdi>'+date+'</bdi></span></button>';
                     var rec=mosqueReviewRecord(st,c.book,date);
                     return '<div class="flex flex-wrap justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200"><span>'+info+' <bdi>'+date+'</bdi></span><b>'+(rec?esc(rec.status)+' • <bdi>'+rec.points+'/2</bdi>':date>today?"لم يحن الموعد":"لم يُسجل")+'</b></div>';
@@ -7190,9 +7233,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if(admin){
                     var c=courses.find(function(c){return c.id===selected;});
                     if(c){
-                        var date=mosqueDateShift(start,c.offset),future=date>today;
+                        var date=mosqueReviewDateForWeek(c.book,start),future=date>today;
                         var students=Object.values(state.data.students||{}).filter(function(s){return mosqueReviewEligible(s,c.book,date)||!!mosqueReviewRecord(s,c.book,date);});
-                        list='<div class="border-t border-slate-200 pt-2 space-y-2"><div class="font-bold text-xs">'+esc(c.title)+' • '+esc(c.reviewDay)+' <bdi>'+date+'</bdi></div>'+(future?'<p class="text-xs text-slate-500">لم يحن موعد التحضير بعد.</p>':'')+students.map(function(s){
+                        list='<div class="border-t border-slate-200 pt-2 space-y-2"><div class="font-bold text-xs">'+esc(c.title)+' • '+esc(mosqueReviewDayName(date))+' <bdi>'+date+'</bdi></div>'+(future?'<p class="text-xs text-slate-500">لم يحن موعد التحضير بعد.</p>':'')+students.map(function(s){
                             var rec=mosqueReviewRecord(s,c.book,date),eligible=mosqueReviewEligible(s,c.book,date);
                             var disabled=future||!eligible?' disabled':'';
                             var status=["حضور","استئذان","غياب"];
@@ -7205,7 +7248,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         }).join("")+(students.length?'':'<p class="text-xs text-slate-500">لا يوجد طلاب مسجلون في هذا الكتاب لهذا التاريخ. يمكنك تسجيلهم من تبويب الطلاب.</p>')+'</div>';
                     }
                 }else{
-                    var own=courses.map(function(c){return mosqueReviewRecord(st,c.book,mosqueDateShift(start,c.offset));}).filter(Boolean);
+                    var own=courses.map(function(c){return mosqueReviewRecord(st,c.book,mosqueReviewDateForWeek(c.book,start));}).filter(Boolean);
                     list='<p class="text-xs font-bold">مجموع درجات المراجعة المسجلة لهذا الأسبوع: <bdi>'+own.reduce(function(n,r){return n+Number(r.points);},0)+'/'+(own.length*2)+'</bdi></p>';
                 }
                 panel.innerHTML=head+'<div class="'+(admin?'grid grid-cols-1 sm:grid-cols-2 gap-2':'space-y-2')+'">'+(rows||'<p class="text-xs text-slate-500">لا توجد مراجعات للكتب المسجل بها في هذا الأسبوع.</p>')+'</div>'+list;
@@ -7229,13 +7272,34 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function mosqueV5Rules(){return Object.assign({},mosqueV5Defaults,((state.data.courseConfig||{}).v5Rules)||{});}
             function mosqueV5Grade(name){var x=Number(mosqueV5Rules()[name]);return Number.isFinite(x)&&x>=0?x:mosqueV5Defaults[name];}
             function mosqueV5BookConfig(book){return (state.data.courseConfig||{})[JSON.stringify(["v5Book",book])]||{};}
-            function mosqueCourseWeeks(book){return Math.max(1,Math.min(104,Math.floor(Number(mosqueV5BookConfig(book).weeks)||mosqueV5Grade("courseWeeks")||4)));}
+            function mosqueWeeksBetween(start,end){
+                if(!mosqueDateValid(start)||!mosqueDateValid(end)||end<start)return 0;
+                return Math.round((Date.parse(mosqueWeek(end))-Date.parse(mosqueWeek(start)))/604800000)+1;
+            }
+            function mosqueCourseWeeks(book){
+                var cfg=mosqueV5BookConfig(book),range=mosqueWeeksBetween(cfg.start,cfg.end);
+                return Math.max(1,Math.min(104,range||Math.floor(Number(cfg.weeks)||mosqueV5Grade("courseWeeks")||4)));
+            }
             function mosqueCourseLength(book){return mosqueCourseWeeks(book);}
-            function mosqueSaveBookDuration(book,weeks,start){
-                if(!book||!Number.isInteger(weeks)||weeks<1||weeks>104||(start&&!mosqueDateValid(start)))return false;
-                return mosqueV5SettingsWrite("courseConfig",JSON.stringify(["v5Book",book]),Object.assign({},mosqueV5BookConfig(book),{weeks:weeks,start:start||""}));
+            function mosqueSaveBookDuration(book,weeks,start,end){
+                var old=mosqueV5BookConfig(book),finish=end===undefined?(old.end||""):end;
+                if(!book||(start&&!mosqueDateValid(start))||(finish&&(!mosqueDateValid(finish)||!start||finish<start)))return false;
+                if(finish)weeks=mosqueWeeksBetween(start,finish);
+                if(!Number.isInteger(weeks)||weeks<1||weeks>104)return false;
+                return mosqueV5SettingsWrite("courseConfig",JSON.stringify(["v5Book",book]),Object.assign({},old,{weeks:weeks,start:start||"",end:finish||""}));
             }
             function mosqueCourseStartDate(book){var r=mosqueV5BookConfig(book);return mosqueDateValid(r.start)?r.start:"";}
+            function mosqueCourseEndDate(book){var r=mosqueV5BookConfig(book);return mosqueDateValid(r.end)&&(!mosqueDateValid(r.start)||r.end>=r.start)?r.end:"";}
+            function mosqueCourseDateAllowed(book,date){
+                var start=mosqueCourseStartDate(book),end=mosqueCourseEndDate(book);
+                return mosqueDateValid(date)&&(!start||date>=start)&&(!end||date<=end);
+            }
+            function mosqueCourseClampDate(book,date){
+                var start=mosqueCourseStartDate(book),end=mosqueCourseEndDate(book);
+                if(start&&date<start)return start;
+                if(end&&date>end)return end;
+                return date;
+            }
             function mosqueV5SettingsWrite(map,key,record) {
                 if(!state.session||state.session.role!=="admin")return false;
                 if(!state.data[map])state.data[map]={};
@@ -7249,26 +7313,66 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function mosqueAttendanceMax(book,date,kind){return Math.max(mosqueAttendancePoints(book,date,kind,"حضور"),mosqueAttendancePoints(book,date,kind,"استئذان"));}
             function mosqueMatnKind(book,date){
                 if(mosqueMode(book)==="weekly")return "weekly";
-                return mosqueDateValid(date)&&new Date(date+"T12:00:00Z").getUTCDay()===3?"gather":"daily";
+                return mosqueDateValid(date)&&mosqueReviewDateForWeek(book,mosqueWeek(date))===date?"gather":"daily";
             }
             function mosqueMatnKey(book,date,kind){return JSON.stringify(kind==="weekly"?[book,date,"weekly"]:[book,date]);}
             function mosqueMatnPoints(book,date,kind){return mosqueV5Grade({daily:"matnDaily",weekly:"matnWeekly",gather:"matnGather"}[kind||mosqueMatnKind(book,date)]);}
-            function mosqueV5LessonDate(l){return mosqueIso(l.lessonScheduledAt)||mosqueIso(l.gregorianDate)||mosqueIso(l.publishedAt)||"";}
+            // Derive legacy four-day lesson dates from the first book week, without changing stored lessons.
+            function mosqueBookWeekAnchor(book, lessons){
+                var configured=mosqueCourseStartDate(book);
+                if(mosqueDateValid(configured))return mosqueWeek(configured);
+                var candidates=(lessons||state.data.lessons||[]).filter(function(l){return l.book===book&&!l.isWednesdayReview;}).map(function(l){
+                    return {week:Number(l.weekNumber)||1,date:mosqueIso(l.lessonScheduledAt)||mosqueIso(l.gregorianDate)||mosqueIso(l.publishedAt),day:Number(l.dayNumber)||1};
+                }).filter(function(l){return mosqueDateValid(l.date);}).sort(function(a,b){return a.week-b.week||a.day-b.day||a.date.localeCompare(b.date);});
+                return candidates.length?mosqueDateShift(mosqueWeek(candidates[0].date),-7*(candidates[0].week-1)):"";
+            }
+            function mosqueV5LessonDate(l){
+                if(!l)return "";
+                var explicit=mosqueIso(l.lessonScheduledAt);
+                if(explicit)return explicit;
+                var saved=mosqueIso(l.gregorianDate),published=mosqueIso(l.publishedAt);
+                if(mosqueMode(l.book)!=="daily")return saved||published;
+                var week=Number(l.weekNumber)||1, day=FOUR_WEEK_DAYS.indexOf(l.weekdayName);
+                if(l.isWednesdayReview)return saved||published;
+                else if(day<0&&Number(l.dayNumber)>0)day=(Number(l.dayNumber)-1)%4;
+                var anchor=mosqueBookWeekAnchor(l.book);
+                if(day>=0&&anchor){
+                    var expected=mosqueDateShift(anchor,7*(week-1)+day);
+                    // The former generator assigned one Gregorian date to every lesson.
+                    // Keep explicitly distinct dates, and fix duplicate legacy dates/unknown dates only.
+                    var repeated=saved&&(state.data.lessons||[]).some(function(other){
+                        return other!==l&&other.id!==l.id&&other.book===l.book&&mosqueIso(other.gregorianDate)===saved&&
+                            ((Number(other.weekNumber)||1)!==week||String(other.weekdayName||"")!==String(l.weekdayName||"")||Number(other.dayNumber)!==Number(l.dayNumber));
+                    });
+                    if(!saved||repeated)return expected;
+                }
+                return saved||published;
+            }
+            function mosqueMatnBound(value,last){
+                var text=String(value||"").replace(/\s+/g," ").trim();
+                if(!text)return "";
+                var words=text.split(" "),chosen=(last?words.slice(-7):words.slice(0,7)).join(" ");
+                return chosen.length<=100?chosen:last?chosen.slice(-100):chosen.slice(0,100);
+            }
             function mosqueV5Portion(l){
                 if(!l)return null;
                 var pp=l.dailyPortion||{},from=String(l.matnFrom||pp.from||"").trim(),to=String(l.matnTo||pp.to||"").trim();
-                if(from&&to)return {from:from,to:to,title:l.title,lessonId:l.id};
-                if(typeof l.dailyPortion==="string"){var dailyRange=l.dailyPortion.trim().match(/^(?:الدرس\s+|المقرر\s+|التسميع\s+)?من\s+(.+?)\s+إلى\s+(.+)$/);if(dailyRange)return {from:dailyRange[1].trim().slice(0,400),to:dailyRange[2].trim().slice(0,400),title:l.title,lessonId:l.id};}
+                if(from&&to)return {from:mosqueMatnBound(from,false),to:mosqueMatnBound(to,true),title:l.title,lessonId:l.id};
+                if(typeof l.dailyPortion==="string"){var dailyRange=l.dailyPortion.trim().match(/^(?:الدرس\s+|المقرر\s+|التسميع\s+)?من\s+(.+?)\s+إلى\s+(.+)$/);if(dailyRange)return {from:mosqueMatnBound(dailyRange[1],false),to:mosqueMatnBound(dailyRange[2],true),title:l.title,lessonId:l.id};}
                 var t=String(l.matnText||"").replace(/\s+/g," ").trim();
                 if(/^المقطع المقرر ليوم /.test(t))t="";
                 if(t){
                     var range=t.match(/^\s*من\s+(.+?)\s+إلى\s+(.+?)\s*$/);
-                    if(range)return {from:range[1].slice(0,180),to:range[2].slice(0,180),title:l.title,lessonId:l.id};
-                    var words=t.split(" ");
-                    return {from:words.slice(0,Math.min(9,words.length)).join(" ").slice(0,180),to:words.slice(-Math.min(9,words.length)).join(" ").slice(0,180),title:l.title,lessonId:l.id};
+                    if(range)return {from:mosqueMatnBound(range[1],false),to:mosqueMatnBound(range[2],true),title:l.title,lessonId:l.id};
+                    return {from:mosqueMatnBound(t,false),to:mosqueMatnBound(t,true),title:l.title,lessonId:l.id};
                 }
                 if(l.matnPdfRef&&Number(l.matnPdfStartPage)>0&&Number(l.matnPdfEndPage)>0)
                     return {from:"صفحة "+Number(l.matnPdfStartPage),to:"صفحة "+Number(l.matnPdfEndPage),title:l.title,lessonId:l.id};
+                var description=typeof l.dailyPortion==="string"?l.dailyPortion.trim():"";
+                if(description&&!/^(?:قراءة وحفظ المقرر|مقرر اليوم \(|المقطع المقرر ليوم )/.test(description)){
+                    var parts=description.split(/\s+/);
+                    return {from:parts.slice(0,6).join(" "),to:parts.slice(-6).join(" "),title:l.title,lessonId:l.id};
+                }
                 return null;
             }
             function mosqueMatnPlan(book,date,kind){return (state.data.matnPlans||{})[mosqueMatnKey(book,date,kind||mosqueMatnKind(book,date))]||null;}
@@ -7282,7 +7386,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
                 var plan=mosqueMatnPlan(book,date,kind);
                 if(plan&&plan.from&&plan.to)return Object.assign({book:book,date:date,kind:kind,custom:true},plan);
-                var lessons=(state.data.lessons||[]).filter(function(l){return l.book===book&&!l.isWednesdayReview&&mosqueV5LessonDate(l)===date&&(!(state.session&&state.session.role==="student")||isLessonVisibleToStudentToday(l));});
+                var lessons=(state.data.lessons||[]).filter(function(l){return l.book===book&&!l.isWednesdayReview&&mosqueV5LessonDate(l)===date&&(!(state.session&&state.session.role==="student")||isLessonVisibleToStudentToday(l));}).sort(function(a,b){return (Number(a.dayNumber)||0)-(Number(b.dayNumber)||0);});
                 var entries=lessons.map(mosqueV5Portion).filter(Boolean);
                 return entries.length?{book:book,date:date,kind:kind,from:entries[0].from,to:entries[entries.length-1].to,entries:entries}:null;
             }
@@ -7310,7 +7414,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function mosqueV5RenderSettings(){
                 var el=document.getElementById("mosque-v5-settings");if(!el||!state.session||state.session.role!=="admin")return;
                 var rules=mosqueV5Rules(), books=mosqueBookList(), book=books.includes(state.v5SettingsBook)?state.v5SettingsBook:books[0];
-                var nav=[["general","عامة"],["lessons","الدروس"],["grades","الدرجات"],["matn","مقرر التسميع"],["duration","مدة الكتب"]];
+                var nav=[["general","عامة"],["lessons","الدروس"],["grades","الدرجات"],["matn","مقرر التسميع"],["duration","مدة الكتب"],["reviews","تواريخ المراجعات"]];
                 var pane=state.v5SettingsPane||"general";
                 var general=document.getElementById("mosque-v5-general");if(general)general.classList.toggle("hidden-view",pane!=="general");
                 var input="w-full border border-slate-300 rounded-xl p-2 bg-white",btn="p-2 rounded-xl bg-[#064E3B] text-white font-bold";
@@ -7325,22 +7429,46 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     html+='<form data-v5-rules="'+pane+'" class="bg-white p-4 rounded-2xl border space-y-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+fields(items)+'</div><p class="text-xs text-slate-600">'+(pane==="grades"?'القيم للدرجات الجديدة؛ لا تُعاد كتابة النتائج السابقة.':'يمكن تعديل مواعيد الدرس والواجب والاختبار بعينها من صفحة إدارتها.')+'</p><button class="'+btn+'">حفظ الإعدادات</button></form>';
                     el.innerHTML=html;
                     el.querySelector("form").onsubmit=function(e){e.preventDefault();var data=new FormData(e.target);for(var f of items){var n=Number(data.get(f[0]));if(!Number.isFinite(n)||n<f[2]||n>f[3]||(!f[4]&&!Number.isInteger(n)))return;rules[f[0]]=n;}if(mosqueV5SettingsWrite("courseConfig","v5Rules",rules))notify("حُفظت الإعدادات.","success");};
-                } else if(pane==="duration"||pane==="matn"){
+                } else if(pane==="duration"||pane==="matn"||pane==="reviews"){
                     html+='<label class="block">الكتاب <select data-v5-book class="'+input+'">'+opts()+'</select></label>';
                     if(!book){el.innerHTML=html+'<p>أضف كتابًا لتخصيص إعداداته.</p>';return;}
                     if(pane==="duration"){
-                        html+='<form class="bg-white p-4 rounded-2xl border grid gap-2"><label>بداية المقرر <input name="start" type="date" value="'+esc(mosqueCourseStartDate(book))+'" class="'+input+'"></label><label>المدة بالأسابيع <input name="weeks" required min="1" max="104" type="number" value="'+mosqueCourseWeeks(book)+'" class="'+input+'"></label><button class="'+btn+'">حفظ مدة الكتاب</button></form>';
-                        el.innerHTML=html;el.querySelector("form").onsubmit=function(e){e.preventDefault();var f=new FormData(e.target),weeks=Number(f.get("weeks")),start=String(f.get("start"));if(!Number.isInteger(weeks)||weeks<1||weeks>104||(start&&!mosqueDateValid(start)))return;if(mosqueSaveBookDuration(book,weeks,start))notify("حُفظت مدة الكتاب.","success");};
+                        html+='<form class="bg-white p-4 rounded-2xl border grid gap-2"><label>تاريخ بداية الكتاب <input name="start" type="date" value="'+esc(mosqueCourseStartDate(book))+'" class="'+input+'"></label><label>تاريخ انتهاء الكتاب <input name="end" type="date" value="'+esc(mosqueCourseEndDate(book))+'" class="'+input+'"></label><label>المدة بالأسابيع <input name="weeks" required min="1" max="104" type="number" value="'+mosqueCourseWeeks(book)+'" class="'+input+'"></label><p class="text-xs text-slate-600">عند اختيار تاريخ البداية والنهاية، تُحسب مدة الكتاب تلقائيًا. تغيير المدة لا يحذف الدروس أو الدرجات السابقة.</p><button class="'+btn+'">حفظ مدة الكتاب</button></form>';
+                        el.innerHTML=html;
+                        var durationForm=el.querySelector("form");
+                        function updateDuration(){
+                            var a=durationForm.elements.start.value,b=durationForm.elements.end.value,w=mosqueWeeksBetween(a,b);
+                            durationForm.elements.end.min=a||"";
+                            durationForm.elements.weeks.readOnly=!!w;
+                            if(w)durationForm.elements.weeks.value=String(w);
+                        }
+                        durationForm.elements.start.onchange=updateDuration;durationForm.elements.end.onchange=updateDuration;updateDuration();
+                        durationForm.onsubmit=function(e){e.preventDefault();var f=new FormData(e.target),weeks=Number(f.get("weeks")),start=String(f.get("start")||""),end=String(f.get("end")||"");
+                            if(!mosqueSaveBookDuration(book,weeks,start,end)){notify("اختر مدة صحيحة (من أسبوع إلى 104 أسابيع)، وتاريخ نهاية لا يسبق البداية.","error");return;}
+                            notify("حُفظت تواريخ الكتاب ومدته.","success");mosqueV5RenderSettings();
+                        };
+                    }else if(pane==="reviews"){
+                        var anchor=mosqueBookWeekAnchor(book)||mosqueWeek(attendanceTodayIso()),weeks=mosqueCourseWeeks(book);
+                        html+='<form class="bg-white p-4 rounded-2xl border space-y-3"><p class="text-xs text-slate-600">حدد موعد مراجعة كل أسبوع لهذا الكتاب. مسح التاريخ يعيد الموعد الافتراضي. للكتب اليومية المراجعة من الأربعاء إلى الجمعة؛ لا يتغير أي سجل سابق.</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+Array.from({length:weeks},function(_,i){
+                            var start=mosqueDateShift(anchor,i*7),end=mosqueDateShift(start,6),value=mosqueReviewDateForWeek(book,start);
+                            return '<label class="block text-xs font-bold">الأسبوع '+(i+1)+' <bdi>'+esc(start)+'</bdi><input data-v5-review-week="'+esc(start)+'" type="date" min="'+esc(start)+'" max="'+esc(end)+'" value="'+esc(value)+'" class="'+input+'"></label>';
+                        }).join("")+'</div><button class="'+btn+'">حفظ تواريخ المراجعات</button></form>';
+                        el.innerHTML=html;el.querySelector("form").onsubmit=function(e){
+                            e.preventDefault();
+                            var dates=Array.from(e.target.querySelectorAll("[data-v5-review-week]")).map(function(x){return {week:x.dataset.v5ReviewWeek,date:x.value};});
+                            if(!mosqueSaveReviewDates(book,dates)){notify("اختر تاريخًا داخل أسبوعه، وللكتاب اليومي يوم الأربعاء أو الخميس أو الجمعة.","error");return;}
+                            notify("حُفظت تواريخ المراجعات.","success");mosqueV5RenderSettings();
+                        };
                     }else{
                         var date=state.v5MatnSettingsDate||mosqueLastSession(book,attendanceTodayIso()),kind=mosqueMatnKind(book,date);
                         var portion=mosqueMatnEffectivePlan(book,date,kind),custom=mosqueMatnPlan(book,date,kind);
                         html+='<form class="bg-white p-4 rounded-2xl border space-y-3"><label class="block">اليوم <input type="date" data-v5-matn-date value="'+date+'" class="'+input+'"></label><div class="text-xs font-bold">'+esc(mosqueV5DateLabel(date))+' • الدرجة القصوى: '+mosqueMatnPoints(book,date,kind)+'</div>';
                         if(kind==="gather") html+='<p>مقدار الأربعاء يجمع مقررات السبت إلى الثلاثاء تلقائيًا.</p><ul class="list-disc pr-5">'+(portion?portion.entries.map(function(r){return '<li>'+esc(mosqueV5DateLabel(r.date))+' · من '+esc(r.from)+' إلى '+esc(r.to)+'</li>';}).join(""):'<li>لا توجد مقادير مقررة لهذا الأسبوع.</li>')+'</ul>';
                         else if(!mosqueValidSession(book,date))html+='<p>لا يوجد تسميع مجدول لهذا الكتاب في هذا اليوم.</p>';
-                        else html+='<p class="text-xs">'+(portion?(custom?'مقدار مخصص':'من الدرس تلقائيًا')+': من '+esc(portion.from)+' إلى '+esc(portion.to):'أضف نص المتن أو صفحاته للدرس، أو حدّد المقدار يدويًا.')+'</p><div class="grid sm:grid-cols-2 gap-2"><label>من <input name="from" required maxlength="180" class="'+input+'" value="'+esc(custom?custom.from:"")+'"></label><label>إلى <input name="to" required maxlength="180" class="'+input+'" value="'+esc(custom?custom.to:"")+'"></label></div><button class="'+btn+'">حفظ المقدار</button> '+(custom?'<button type="button" data-v5-auto class="border rounded-xl p-2">العودة إلى مقرر الدرس تلقائيًا</button>':'');
+                        else html+='<p class="text-xs">'+(portion?(custom?'مقدار مخصص':'من الدرس تلقائيًا')+': من '+esc(portion.from)+' إلى '+esc(portion.to):'أضف نص المتن أو صفحاته للدرس، أو حدّد المقدار يدويًا.')+'</p><div class="grid sm:grid-cols-2 gap-2"><label>من <input name="from" required maxlength="180" class="'+input+'" value="'+esc(portion?String(portion.from).slice(0,180):"")+'"></label><label>إلى <input name="to" required maxlength="180" class="'+input+'" value="'+esc(portion?String(portion.to).slice(0,180):"")+'"></label></div><button class="'+btn+'">حفظ المقدار</button> '+(custom?'<button type="button" data-v5-auto class="border rounded-xl p-2">العودة إلى مقرر الدرس تلقائيًا</button>':'');
                         el.innerHTML=html+'</form>';
                         el.querySelector("[data-v5-matn-date]").onchange=function(e){if(mosqueDateValid(e.target.value)){state.v5MatnSettingsDate=e.target.value;mosqueV5RenderSettings();}};
-                        el.querySelector("form").onsubmit=function(e){e.preventDefault();if(kind==="gather"||!mosqueValidSession(book,date)||!e.target.elements.from)return;var from=e.target.elements.from.value.trim(),to=e.target.elements.to.value.trim();if(from&&to&&mosqueV5SettingsWrite("matnPlans",mosqueMatnKey(book,date,kind),{book:book,date:date,kind:kind,from:from,to:to})){notify("حُفظ مقدار التسميع.","success");mosqueV5RenderSettings();}};
+                        el.querySelector("form").onsubmit=function(e){e.preventDefault();if(kind==="gather"||!mosqueValidSession(book,date)||!e.target.elements.from)return;var from=e.target.elements.from.value.trim(),to=e.target.elements.to.value.trim();if(!custom&&portion&&from===String(portion.from).slice(0,180)&&to===String(portion.to).slice(0,180)){notify("المقدار مرتبط بالدرس تلقائيًا.","success");return;}if(from&&to&&mosqueV5SettingsWrite("matnPlans",mosqueMatnKey(book,date,kind),{book:book,date:date,kind:kind,from:from,to:to})){notify("حُفظ مقدار التسميع.","success");mosqueV5RenderSettings();}};
                         var auto=el.querySelector("[data-v5-auto]");if(auto)auto.onclick=function(){if(mosqueV5SettingsWrite("matnPlans",mosqueMatnKey(book,date,kind),null))mosqueV5RenderSettings();};
                     }
                     el.querySelector("[data-v5-book]").onchange=function(e){state.v5SettingsBook=e.target.value;state.v5MatnSettingsDate="";mosqueV5RenderSettings();};
@@ -7738,10 +7866,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if(!mosqueDateValid(date))return false;
                 if(kind!=="review")return mosqueValidSession(book,date);
                 var c=mosqueRollReviewCourse(book);
-                return !!c && (new Date(date+"T00:00:00Z").getUTCDay()+1)%7===c.offset;
+                return !!c && mosqueReviewDateForWeek(book,mosqueWeek(date))===date;
             }
             function mosqueRollLastDate(book,date,kind) {
+                if(kind!=="review")date=mosqueCourseClampDate(book,date);
                 for(var i=0;i<7;i++){var d=mosqueDateShift(date,-i);if(mosqueRollSession(book,d,kind))return d;}
+                for(var j=1;j<7;j++){var next=mosqueDateShift(date,j);if(mosqueRollSession(book,next,kind))return next;}
                 return date;
             }
             function mosqueRollEligible(st,book,date,kind) {
@@ -7754,8 +7884,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var c=mosqueBookInfo(book),configured=typeof mosqueCourseWeeks==="function"?mosqueCourseWeeks(book):c.durationWeeks||c.weeks;
                 var weeks=Math.max(1,Math.min(104,Math.trunc(Number(configured))||4));
                 var a=typeof mosqueCourseStartDate==="function"?mosqueCourseStartDate(book):c.startDate;
-                var dates=(state.data.lessons||[]).filter(function(l){return l.book===book;}).map(function(l){return mosqueIso(l.gregorianDate||l.publishedAt||l.date);}).filter(mosqueDateValid).sort();
-                if(!mosqueDateValid(a))a=dates[0]||"";
+                if(!mosqueDateValid(a))a=mosqueBookWeekAnchor(book)||"";
                 var week=mosqueWeek(date), current=mosqueWeek(attendanceTodayIso());
                 var start=a?mosqueWeek(a):mosqueDateShift(current,-7*(weeks-1));
                 var index=Math.round((Date.parse(week)-Date.parse(start))/604800000);
@@ -7768,7 +7897,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
             function mosqueRollMatnKind(book,date,kind) {
                 if(kind==="review")return "";
-                return mosqueMode(book)==="weekly"?"weekly":new Date(date+"T00:00:00Z").getUTCDay()===3?"gather":"daily";
+                return mosqueMatnKind(book,date);
             }
             function mosqueRollMatnRow(st,book,date,kind,enabled) {
                 if(!kind||typeof mosqueSetMatnResult!=="function")return "";
@@ -7785,10 +7914,29 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if(old)html+='<button type="button" data-roll-matn="clear" data-roll-matn-email="'+esc(st.email)+'"'+(enabled?'':' disabled')+' class="mosque-roll-btn">إلغاء التسميع</button>';
                 return html+'</div>';
             }
+            function mosqueRollStudentSummary(st){
+                var g=getStudentGeneralScore(st),a=g.attendance||{},m=g.matn||{};
+                var homework=mosqueBookList().reduce(function(n,book){return n+(Number(getBookCourseScoreSummary(st,book).hwDoneCount)||0);},0);
+                var present=(a.days||[]).filter(function(row){return row.status==="حضور";}).length;
+                function score(n,max){return "<bdi>"+formatScoreNum(n)+"/"+formatScoreNum(max)+"</bdi>";}
+                return '<p class="text-[11px] text-slate-600 leading-relaxed flex flex-wrap gap-x-3 gap-y-1" aria-label="إجمالي مؤشرات الطالب">'+
+                    '<span>الدرجات: <b>'+score(g.earned,g.max)+'</b></span>'+
+                    '<span>التسميع: <b>'+score(m.points,m.max)+'</b></span>'+
+                    '<span>الحضور: <b>'+score((a.daily||0)+(a.weekly||0),(a.dailyMax||0)+(a.weeklyMax||0))+'</b> ('+present+' حصة)</span>'+
+                    '<span>الواجبات المنجزة: <b><bdi>'+homework+'</bdi></b></span></p>';
+            }
+            function mosqueRollPlanText(plan) {
+                if(!plan)return "";
+                var list=Array.isArray(plan)?plan:plan.portions||plan.entries||[plan];
+                var first=list[0]||{},last=list[list.length-1]||{};
+                var from=mosqueMatnBound(plan.from||first.from||first.start,false),to=mosqueMatnBound(plan.to||last.to||last.end,true);
+                return from&&to?"من "+esc(from)+" إلى "+esc(to):"";
+            }
             function renderAdminRollcallList() {
                 var container=document.getElementById("admin-rollcall-list"), tabs=document.getElementById("admin-rollcall-day-tabs");
                 if(!container||!tabs||!state.session||state.session.role!=="admin")return;
                 var book=mosqueSelectedRollcallBook(), today=attendanceTodayIso(), kind=mosqueRollStatusKind(book), date=mosqueRollcallDate();
+                if(kind!=="review"&&!mosqueCourseDateAllowed(book,date)){date=mosqueRollLastDate(book,date,kind);state.rollcallDate=date;}
                 var valid=!!book&&mosqueRollSession(book,date,kind)&&date<=today;
                 var cal=mosqueRollCalendar(book,date), weekly=mosqueMode(book)==="weekly", mc=mosqueRollMatnKind(book,date,kind);
                 var oldBooks=tabs.querySelector(".mosque-roll-books"), scroll=oldBooks?oldBooks.scrollLeft:0;
@@ -7803,8 +7951,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }).join("")+'</div>';
                 var reviews=kind==="review"&&!mosqueRollReviewCourse(book)?'<p class="text-slate-500 text-xs">لا يوجد موعد مراجعة مقرر لهذا الكتاب.</p>':"";
                 var plan=mc&&typeof mosqueMatnEffectivePlan==="function"?mosqueMatnEffectivePlan(book,date,mc):null;
-                var portions=plan?(Array.isArray(plan)?plan:plan.portions||plan.entries||[plan]):[];
-                var planText=portions.map(function(p){if(typeof p==="string")return esc(p);if(!p)return "";var x=p.from||p.start,y=p.to||p.end;return x||y?esc(x||"")+ (x&&y?" ← ":"")+esc(y||""):"";}).filter(Boolean).join(" • ");
+                var planText=mosqueRollPlanText(plan);
                 tabs.innerHTML=bookchips+subtabs+nav+daychips+reviews+
                     '<div class="flex flex-wrap items-center gap-2 py-2"><label class="text-xs font-bold">انتقال لتاريخ <input id="ma-rollcall-date" type="date" value="'+esc(date)+'" class="border rounded-xl p-2"></label><button type="button" data-ma-enrollment="'+esc(book)+'" class="mosque-roll-btn">+ تسجيل الطلاب في هذا الكتاب</button></div>'+
                     (mc&&planText?'<p class="text-xs p-2 rounded-xl bg-sky-50"><strong>مقرر التسميع:</strong> '+planText+'</p>':mc&&valid?'<p class="text-xs text-slate-500">يمكن ضبط مقرر التسميع من الإعدادات.</p>':'')+
@@ -7830,7 +7977,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var selected=rec?rec.status:legacy?legacy.status:"", enabled=valid&&mosqueRollEligible(st,book,date,kind);
                     var points=rec?Number(rec.points):0;
                     var info=rec?points+'/'+Number(rec.max??max):legacy?legacy.points+'/1 (سجل سابق)':'لم تُسجّل';
-                    return '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"><div><p class="text-sm font-extrabold">'+(i+1)+'. '+esc(st.name)+'</p><p class="text-xs text-slate-600">بداية الحساب: '+esc(mosqueStart(book,st)||"أول تحضير")+' • درجة الحصة: <bdi>'+info+'</bdi></p></div><div class="flex flex-wrap gap-1">'+["حضور","استئذان","غياب"].map(function(k,i){
+                    return '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"><div><p class="text-sm font-extrabold">'+(i+1)+'. '+esc(st.name)+'</p><p class="text-xs text-slate-600">بداية الحساب: '+esc(mosqueStart(book,st)||"أول تحضير")+' • درجة الحصة: <bdi>'+info+'</bdi></p>'+mosqueRollStudentSummary(st)+'</div><div class="flex flex-wrap gap-1">'+["حضور","استئذان","غياب"].map(function(k,i){
                         return '<button type="button"'+(enabled?'':' disabled')+' data-ma-att="'+esc(k)+'" data-ma-email="'+esc(st.email)+'" class="px-2.5 py-2 border rounded-xl font-bold text-xs '+(selected===k?['bg-emerald-600 border-emerald-700 text-white','bg-amber-500 border-amber-600 text-white','bg-red-600 border-red-700 text-white'][i]:['bg-emerald-50 border-emerald-300 text-emerald-800','bg-amber-50 border-amber-300 text-amber-800','bg-red-50 border-red-300 text-red-700'][i])+'" aria-pressed="'+(selected===k)+'">'+k+' ('+attendancePoints(k)+')</button>';
                     }).join("")+(rec&&valid?'<button type="button" data-ma-att="clear" data-ma-email="'+esc(st.email)+'" class="mosque-roll-btn">إلغاء الحضور</button>':'')+'</div>'+
                     mosqueRollMatnRow(st,book,date,mc,enabled)+
@@ -8820,7 +8967,45 @@ Check your Browserslist config to be sure that your targets are set up correctly
             // =================================================================
             // 4. ربط الأحداث الرئيسية (Bootstrap)
             // =================================================================
+            // Keep native date pickers, but show a stable, readable value/placeholder
+            // independent of the device's RTL date widget and language.
+            function mosqueDateFace(value,withTime){
+                var raw=String(value||""),m=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/);
+                if(!m)return {text:withTime?"يوم / شهر / سنة • الوقت":"يوم / شهر / سنة",empty:true};
+                return {text:m[3]+"/"+m[2]+"/"+m[1]+(m[4]?" "+m[4]+":"+m[5]:""),empty:false};
+            }
+            function mosqueSyncDateFaces(){
+                document.querySelectorAll('input[type="date"],input[type="datetime-local"]').forEach(function(input){
+                    var wrap=input.parentElement,face;
+                    if(!wrap||!wrap.classList.contains("mosque-date-wrap")){
+                        wrap=document.createElement("span");
+                        wrap.className="mosque-date-wrap"+(input.classList.contains("w-full")?" mosque-date-wide":"");
+                        input.parentNode.insertBefore(wrap,input);
+                        wrap.appendChild(input);
+                        input.setAttribute("dir","ltr");
+                        face=document.createElement("span");face.className="mosque-date-face";face.setAttribute("aria-hidden","true");wrap.appendChild(face);
+                    }else face=wrap.querySelector(".mosque-date-face");
+                    if(!face)return;
+                    var hidden=input.hidden||input.classList.contains("hidden-view");
+                    if(wrap.hidden!==hidden)wrap.hidden=hidden;
+                    var presentation=mosqueDateFace(input.value,input.type==="datetime-local");
+                    if(face.textContent!==presentation.text)face.textContent=presentation.text;
+                    if(face.getAttribute("data-empty")!==String(presentation.empty))face.setAttribute("data-empty",String(presentation.empty));
+                    if(face.dir!==(presentation.empty?"rtl":"ltr"))face.dir=presentation.empty?"rtl":"ltr";
+                });
+            }
+            function mosqueInitDateFaces(){
+                var pending=false;
+                function schedule(){if(pending)return;pending=true;requestAnimationFrame(function(){pending=false;mosqueSyncDateFaces();});}
+                document.addEventListener("input",schedule,true);
+                document.addEventListener("change",schedule,true);
+                document.addEventListener("focusout",schedule,true);
+                document.addEventListener("focusin",schedule,true);
+                new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class","value","hidden"]});
+                mosqueSyncDateFaces();
+            }
             function bootstrap() {
+                mosqueInitDateFaces();
                 msScheduleInit();
                 mv5InitWeeklyExam();
                 mosquePayInit();

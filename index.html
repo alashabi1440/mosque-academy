@@ -2729,6 +2729,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (!Array.isArray(dataObj.lessons)) dataObj.lessons = [];
                 var changed = false;
                 MOSQUE_WEEKLY_COURSES.forEach(function(c) {
+                    var saved=(dataObj.courseBooks||{})[c.id]||{};
+                    if(saved.deleted===true){
+                        if(dataObj.books.includes(c.book)){dataObj.books=dataObj.books.filter(function(b){return b!==c.book;});changed=true;}
+                        return;
+                    }
                     if (!dataObj.books.includes(c.book)) { dataObj.books.push(c.book); changed = true; }
                 });
                 // Never re-key progress, remove legacy records, or regenerate reviewed material on cloud reads.
@@ -3308,7 +3313,22 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 notify("حُفظ الاسم على الجهاز؛ يظهر للآخرين بعد تأكيد المزامنة.","info");
             }
 
+            function mosqueBookDeleteValid(op){
+                return validPart(op.book)&&op.book!=="ALL";
+            }
             function applyCloudOp(data, op) {
+                if(op.kind==="book-delete"){
+                    if(!mosqueBookDeleteValid(op))return;
+                    data.books=(data.books||[]).filter(function(b){return b!==op.book;});
+                    data.lessons=(data.lessons||[]).filter(function(l){return l.book!==op.book;});
+                    data.exams=(data.exams||[]).filter(function(e){return e.book!==op.book;});
+                    var fixed=MOSQUE_WEEKLY_COURSES.find(function(c){return c.book===op.book;});
+                    if(fixed){
+                        data.courseBooks=data.courseBooks||{};
+                        data.courseBooks[fixed.id]=Object.assign({},data.courseBooks[fixed.id]||{},{deleted:true});
+                    }
+                    return;
+                }
                 if (op.kind === "school-root-record") {
                     if (schoolRecordOpValid(op,schoolRootMaps)) setSchoolRecord(data,op);
                     return;
@@ -3454,6 +3474,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
             function canConfirmSchoolWrite(base, op) {
                 if (op.kind === "root") return true;
+                if (op.kind === "book-delete") return mosqueBookDeleteValid(op);
                 if (op.kind === "school-root-record") return schoolRecordOpValid(op,schoolRootMaps);
                 if (op.kind === "school-content") return schoolContentValid(op);
                 if (!validPart(op.key)) return false;
@@ -3512,7 +3533,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (acknowledged.size >= 80 || !canConfirmSchoolWrite(base, op)) return;
                         applyCloudOp(base, op);
                         acknowledged.add(item.id);
-                        if (op.kind === "school-root-record" || op.kind === "school-content") roots.add(op.map);
+                        if(op.kind==="book-delete"){
+                            ["books","lessons","exams"].forEach(function(k){roots.add(k);});
+                            if(MOSQUE_WEEKLY_COURSES.some(function(c){return c.book===op.book;}))roots.add("courseBooks");
+                        }
+                        else if (op.kind === "school-root-record" || op.kind === "school-content") roots.add(op.map);
                         else if (op.kind === "root") Object.keys(op.fields).filter(function(k) {
                             return validPart(k) && k !== "students";
                         }).forEach(function(k) { roots.add(k); });
@@ -4282,9 +4307,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 {id:"fiqh",book:"الفقه الميسر",day:"الجمعة"},
                 {id:"sira",book:"مختصر السيرة النبوية",day:"الجمعة"}
             ];
-            function mosqueCourseCatalog() {
+            function mosqueCourseCatalog(includeDeleted) {
                 var labels = state.data && state.data.courseBooks || {};
-                return (MOSQUE_WEEKLY_COURSES || []).map(function(c) {
+                return (MOSQUE_WEEKLY_COURSES || []).filter(function(c){
+                    return includeDeleted || !(labels[c.id]&&labels[c.id].deleted===true);
+                }).map(function(c) {
                     var saved = labels[c.id] || {};
                     return Object.assign({mode:"weekly",attendanceOnly:false,finished:false},c,{
                         title: typeof saved.title === "string" && saved.title.trim() ? saved.title.trim() : c.book,
@@ -4293,7 +4320,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
             }
             function mosqueCourseForBook(book) {
-                return mosqueCourseCatalog().find(function(c) { return c.book === book; }) || null;
+                return mosqueCourseCatalog(true).find(function(c) { return c.book === book; }) || null;
+            }
+            function mosqueRestoreDeletedCourse(book){
+                var course=mosqueCourseForBook(book),saved=course&&(state.data.courseBooks||{})[course.id];
+                if(!saved||saved.deleted!==true)return;
+                var record=Object.assign({},saved,{deleted:false});
+                state.data.courseBooks[course.id]=record;
+                queueCloudOps([{kind:"school-root-record",map:"courseBooks",target:course.id,record:record}]);
             }
             function mosqueBookTitle(book) {
                 var c = mosqueCourseForBook(book);
@@ -6730,6 +6764,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if(state.data.books.includes(d.title))throw Error("الكتاب موجود؛ لم يُكرر.");
                     var lessons=d.slots.map(function(r,i){return {id:uid+"_"+(i+1),book:d.title,title:r.title,dailyPortion:"من "+r.from+" إلى "+r.to,matnFrom:r.from,matnTo:r.to,matnText:r.matnText,matnPdfRef:reference,matnPdfStartPage:r.pageStart,matnPdfEndPage:r.pageEnd,gregorianDate:r.date,hijriDate:getHijriDateFormatted(r.date),weekdayName:FOUR_WEEK_DAYS[i%4],dayNumber:i+1,weekNumber:r.week,monthNumber:Math.ceil(r.week/4),lessonScheduledAt:msTimestamp(r.date+"T21:00"),published:false,publishedAt:"",deadlineDays:2,homeworkQuestions:[],textContent:"",pdfRef:"",views:[]};});
                     state.data.books.push(d.title);state.data.lessons.push.apply(state.data.lessons,lessons);
+                    mosqueRestoreDeletedCourse(d.title);
                     syncStateToCloud({books:state.data.books});
                     queueCloudOps(lessons.map(function(l){return {kind:"school-content",map:"lessons",target:l.id,record:l};}));
                     if(typeof mosqueSaveBookDuration==="function")mosqueSaveBookDuration(d.title,d.weeks,d.start);
@@ -6783,6 +6818,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 if (state.data.books.indexOf(book.title) === -1) {
                     state.data.books.push(book.title);
+                    mosqueRestoreDeletedCourse(book.title);
                 }
 
                 var addedLessonsCount = 0;
@@ -6813,9 +6849,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
             async function deleteSelectedAdminBook() {
-                if (mosqueCourseForBook(state.adminSelectedBook)) return;
-                var targetBook = state.adminSelectedBook;
-                if (!targetBook || targetBook === "ALL") {
+                if(!state.session||state.session.role!=="admin")return;
+                var manager=state.session,targetBook = state.adminSelectedBook;
+                if (!targetBook || targetBook === "ALL" || !state.data.books.includes(targetBook)) {
                     notify("اختر الكتاب الذي تريد حذفه من تبويبات الكتب أولاً.", "info");
                     return;
                 }
@@ -6823,24 +6859,23 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var examsCount = state.data.exams.filter(function(e) { return e.book === targetBook; }).length;
                 var ok = await showDialog({
                     title: "حذف كتاب بالكامل",
-                    message: "هل أنت متأكد من حذف كتاب «" + targetBook + "»؟ سيتم حذف (" + lessonsCount + ") درساً و(" + examsCount + ") اختباراً مرتبطاً به.",
+                    message: "هل أنت متأكد من حذف كتاب «" + targetBook + "»؟ سيتم حذف (" + lessonsCount + ") درساً و(" + examsCount + ") اختباراً مرتبطاً به. لن تُحذف سجلات الطلاب أو تسجيلاتهم.",
                     confirmText: "نعم، حذف الكتاب"
                 });
-                if (!ok) return;
+                if (!ok || state.session!==manager || !state.data.books.includes(targetBook)) return;
 
-                state.data.books = state.data.books.filter(function(b) { return b !== targetBook; });
-                state.data.lessons = state.data.lessons.filter(function(l) { return l.book !== targetBook; });
-                state.data.exams = state.data.exams.filter(function(e) { return e.book !== targetBook; });
-
+                var op={kind:"book-delete",book:targetBook};
+                applyCloudOp(state.data,op);
                 if (state.selectedBook === targetBook) state.selectedBook = state.data.books[0] || "";
-                state.adminSelectedBook = state.data.books[0] || "ALL";
+                var mode=state.adminLessonMode||mosqueMode(targetBook);
+                state.adminSelectedBook = state.data.books.find(function(b){return mosqueMode(b)===mode;}) || "ALL";
                 state.adminSelectedWeek = "ALL";
 
-                syncStateToCloud({ books: state.data.books, lessons: state.data.lessons, exams: state.data.exams });
+                queueCloudOps([op]);
                 renderAdminLessons();
                 renderAdminExams();
                 renderAdminOverview();
-                notify("تم حذف كتاب «" + targetBook + "» ودروسه بنجاح.", "info");
+                notify("حُذف كتاب «" + targetBook + "» ودروسه من هذا الجهاز؛ تابع حالة المزامنة.", "info");
             }
 
             var adminExpandedQuestions = new Set();
@@ -6881,8 +6916,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 var delBookBtn = document.getElementById("btn-admin-delete-book");
                 if (delBookBtn) {
-                    delBookBtn.disabled = (state.adminSelectedBook === "ALL" || !!mosqueCourseForBook(state.adminSelectedBook));
-                    delBookBtn.classList.toggle("opacity-40", state.adminSelectedBook === "ALL");
+                    delBookBtn.disabled = state.adminSelectedBook === "ALL" || !state.data.books.includes(state.adminSelectedBook);
+                    delBookBtn.classList.toggle("opacity-40", delBookBtn.disabled);
                 }
 
                 // دروس الكتاب المحدد لحساب تبويبات الأسابيع
@@ -7168,15 +7203,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 return mosqueDateValid(date)&&mosqueWeek(date)===weekStart?date:mosqueDefaultReviewDate(book,weekStart);
             }
             function mosqueSaveReviewDates(book,rows){
-                if(!book||!Array.isArray(rows))return false;
+                if(!book||mosqueMode(book)!=="weekly"||!Array.isArray(rows))return false;
                 var old=mosqueV5BookConfig(book),dates=Object.assign({},old.reviewDates||{});
                 for(var row of rows){
                     var start=row.week,date=row.date;
                     if(!mosqueDateValid(start)||mosqueWeek(start)!==start)return false;
                     if(date){
                         if(!mosqueDateValid(date)||mosqueWeek(date)!==start)return false;
-                        // Daily review/collection must not share a regular lesson's result key.
-                        if(mosqueMode(book)==="daily"&&new Date(date+"T00:00:00Z").getUTCDay()!==3&&new Date(date+"T00:00:00Z").getUTCDay()!==4&&new Date(date+"T00:00:00Z").getUTCDay()!==5)return false;
                         if(date===mosqueDefaultReviewDate(book,start))delete dates[start];else dates[start]=date;
                     }else delete dates[start];
                 }
@@ -7413,9 +7446,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function mosqueV5DateLabel(date){return date+" م • "+getHijriDateFormatted(date);}
             function mosqueV5RenderSettings(){
                 var el=document.getElementById("mosque-v5-settings");if(!el||!state.session||state.session.role!=="admin")return;
-                var rules=mosqueV5Rules(), books=mosqueBookList(), book=books.includes(state.v5SettingsBook)?state.v5SettingsBook:books[0];
+                var rules=mosqueV5Rules(), books=mosqueBookList();
                 var nav=[["general","عامة"],["lessons","الدروس"],["grades","الدرجات"],["matn","مقرر التسميع"],["duration","مدة الكتب"],["reviews","تواريخ المراجعات"]];
                 var pane=state.v5SettingsPane||"general";
+                if(pane==="reviews")books=books.filter(function(b){return mosqueMode(b)==="weekly";});
+                var book=books.includes(state.v5SettingsBook)?state.v5SettingsBook:books[0];
                 var general=document.getElementById("mosque-v5-general");if(general)general.classList.toggle("hidden-view",pane!=="general");
                 var input="w-full border border-slate-300 rounded-xl p-2 bg-white",btn="p-2 rounded-xl bg-[#064E3B] text-white font-bold";
                 var html='<div class="flex flex-wrap gap-2" aria-label="أقسام الإعدادات">'+nav.map(function(p){return '<button type="button" data-v5-pane="'+p[0]+'" aria-pressed="'+(pane===p[0])+'" class="p-2 border rounded-xl '+(pane===p[0]?'bg-[#064E3B] text-white':'bg-white')+'">'+p[1]+'</button>';}).join("")+'</div>';
@@ -7449,14 +7484,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         };
                     }else if(pane==="reviews"){
                         var anchor=mosqueBookWeekAnchor(book)||mosqueWeek(attendanceTodayIso()),weeks=mosqueCourseWeeks(book);
-                        html+='<form class="bg-white p-4 rounded-2xl border space-y-3"><p class="text-xs text-slate-600">حدد موعد مراجعة كل أسبوع لهذا الكتاب. مسح التاريخ يعيد الموعد الافتراضي. للكتب اليومية المراجعة من الأربعاء إلى الجمعة؛ لا يتغير أي سجل سابق.</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+Array.from({length:weeks},function(_,i){
+                        html+='<form class="bg-white p-4 rounded-2xl border space-y-3"><p class="text-xs text-slate-600">حدد موعد مراجعة كل أسبوع للكتاب الأسبوعي. مسح التاريخ يعيد الموعد الافتراضي؛ لا يتغير أي سجل سابق.</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'+Array.from({length:weeks},function(_,i){
                             var start=mosqueDateShift(anchor,i*7),end=mosqueDateShift(start,6),value=mosqueReviewDateForWeek(book,start);
                             return '<label class="block text-xs font-bold">الأسبوع '+(i+1)+' <bdi>'+esc(start)+'</bdi><input data-v5-review-week="'+esc(start)+'" type="date" min="'+esc(start)+'" max="'+esc(end)+'" value="'+esc(value)+'" class="'+input+'"></label>';
                         }).join("")+'</div><button class="'+btn+'">حفظ تواريخ المراجعات</button></form>';
                         el.innerHTML=html;el.querySelector("form").onsubmit=function(e){
                             e.preventDefault();
                             var dates=Array.from(e.target.querySelectorAll("[data-v5-review-week]")).map(function(x){return {week:x.dataset.v5ReviewWeek,date:x.value};});
-                            if(!mosqueSaveReviewDates(book,dates)){notify("اختر تاريخًا داخل أسبوعه، وللكتاب اليومي يوم الأربعاء أو الخميس أو الجمعة.","error");return;}
+                            if(!mosqueSaveReviewDates(book,dates)){notify("اختر تاريخًا داخل أسبوعه للكتاب الأسبوعي.","error");return;}
                             notify("حُفظت تواريخ المراجعات.","success");mosqueV5RenderSettings();
                         };
                     }else{
@@ -9777,7 +9812,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         return;
                     }
 
-                    if (state.data.books.indexOf(book) === -1) state.data.books.push(book);
+                    if (state.data.books.indexOf(book) === -1) {
+                        state.data.books.push(book);
+                        mosqueRestoreDeletedCourse(book);
+                    }
                     var lesson = targetVal.indexOf("lesson|") === 0
                         ? state.data.lessons.find(function(l) { return l.id === targetVal.slice(7); })
                         : null;
@@ -10605,7 +10643,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (!okL) return;
                         var did = delLessonBtn.getAttribute("data-del-lesson");
                         state.data.lessons = state.data.lessons.filter(function(x) { return x.id !== did; });
-                        syncStateToCloud({ lessons: state.data.lessons }); renderAdminLessons(); renderAdminOverview(); notify("تم حذف الدرس", "info");
+                        queueCloudOps([{kind:"school-content",map:"lessons",target:did,record:null}]); renderAdminLessons(); renderAdminOverview(); notify("تم حذف الدرس", "info");
                         return;
                     }
 
@@ -10615,7 +10653,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (!okE) return;
                         var eid = delExamBtn.getAttribute("data-del-exam");
                         state.data.exams = state.data.exams.filter(function(x) { return x.id !== eid; });
-                        syncStateToCloud({ exams: state.data.exams }); renderAdminExams(); renderAdminOverview(); notify("تم حذف الاختبار", "info");
+                        queueCloudOps([{kind:"school-content",map:"exams",target:eid,record:null}]); renderAdminExams(); renderAdminOverview(); notify("تم حذف الاختبار", "info");
                         return;
                     }
 

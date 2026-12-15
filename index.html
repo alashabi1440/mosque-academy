@@ -5539,7 +5539,122 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 msDateField("homework-current").textContent=current?"الفتح الحالي: "+current:"لم يُرسل الواجب الأسبوعي بعد. تحديد وقت فتح هنا يجدوله حين تتوفر الأسئلة.";
                 msDateField("existing").textContent=exam&&!item.wednesdayReview&&!mv5DailyWeekly(item)?"اترك الموعد فارغًا ليفتح الاختبار وفق شروطه المعتادة.":"لن يتغير النشر أو المحتوى أو الدرجات المحفوظة.";
                 msDateField("error").textContent="";
+                var mainShiftWrap = msDateField("main-shift-wrap");
+                if (mainShiftWrap) mainShiftWrap.classList.toggle("hidden-view", exam);
+                msUpdateLivePreview();
                 openModal("ms-modal");
+            }
+            function msComputeLiveHwStatus() {
+                var form = msDateField("form");
+                if (!form || form.dataset.kind === "exam") return null;
+                var item = (state.data.lessons || []).find(function(x) { return x.id === form.dataset.id; });
+                if (!item) return null;
+                var weekly = mosqueCourseForBook(item.book);
+                var mainIso = msTimestamp(msDateField("main").value) || item.lessonScheduledAt || item.publishedAt || item.gregorianDate;
+                var startIso = msTimestamp(msDateField("start").value);
+                var endIso = msTimestamp(msDateField("end").value);
+                var effStartIso = startIso || (weekly ? (Object.prototype.hasOwnProperty.call(item, "homeworkPublishedAt") ? item.homeworkPublishedAt : mainIso) : mainIso);
+                var baseMs = effStartIso ? Date.parse(effStartIso) : Date.now();
+                if (!Number.isFinite(baseMs)) baseMs = Date.now();
+                var days = Number(item.deadlineDays) > 0 ? Number(item.deadlineDays) : mosqueV5Grade(weekly ? "weeklyHomeworkDays" : "dailyHomeworkDays");
+                var dueMs = endIso ? Date.parse(endIso) : (baseMs + days * 86400000);
+                var nowMs = Date.now();
+                var diffMs = dueMs - nowMs;
+                var dueLabel = "";
+                try { dueLabel = formatDeadlineYemen(new Date(dueMs).toISOString()); } catch (_) { dueLabel = ""; }
+                var startMs = mainIso ? Math.max(Date.parse(mainIso) || 0, baseMs) : baseMs;
+                var invalidOrder = !!(endIso && dueMs <= startMs);
+                var statusText = "";
+                var tone = "emerald";
+                if (invalidOrder) {
+                    tone = "red";
+                    statusText = "⚠️ موعد انتهاء الواجب يجب أن يكون بعد موعد فتح الدرس والواجب.";
+                } else if (baseMs > nowMs) {
+                    tone = "blue";
+                    var openMins = Math.ceil((baseMs - nowMs) / 60000);
+                    var oDays = Math.floor(openMins / 1440), oHrs = Math.floor((openMins % 1440) / 60), oM = openMins % 60;
+                    var oParts = [];
+                    if (oDays) oParts.push(oDays + " يوم");
+                    if (oHrs) oParts.push(oHrs + " ساعة");
+                    if (oM && !oDays) oParts.push(oM + " دقيقة");
+                    statusText = "📅 يفتح الواجب بعد " + (oParts.join(" و") || "أقل من دقيقة") + (dueLabel ? " • ينتهي: " + dueLabel : "");
+                } else if (diffMs <= 0) {
+                    tone = "red";
+                    var overMins = Math.max(1, Math.floor(Math.abs(diffMs) / 60000));
+                    var eDays = Math.floor(overMins / 1440), eHrs = Math.floor((overMins % 1440) / 60), eM = overMins % 60;
+                    var eParts = [];
+                    if (eDays) eParts.push(eDays + " يوم");
+                    if (eHrs) eParts.push(eHrs + " ساعة");
+                    if (eM && !eDays) eParts.push(eM + " دقيقة");
+                    statusText = "⛔ انتهى قبل " + (eParts.join(" و") || "أقل من دقيقة") + (dueLabel ? " (" + dueLabel + ")" : "");
+                } else {
+                    tone = "emerald";
+                    var remMins = Math.ceil(diffMs / 60000);
+                    var rDays = Math.floor(remMins / 1440), rHrs = Math.floor((remMins % 1440) / 60), rM = remMins % 60;
+                    var rParts = [];
+                    if (rDays) rParts.push(rDays + " يوم");
+                    if (rHrs) rParts.push(rHrs + " ساعة");
+                    if (rM && !rDays) rParts.push(rM + " دقيقة");
+                    statusText = "⏳ المتبقي للانتهاء: " + (rParts.join(" و") || "أقل من دقيقة") + (dueLabel ? " • ينتهي: " + dueLabel : "");
+                }
+                return { dueMs: dueMs, baseMs: baseMs, startMs: startMs, statusText: statusText, tone: tone, invalidOrder: invalidOrder };
+            }
+            function msUpdateLivePreview() {
+                var box = msDateField("hw-live-status");
+                if (!box) return;
+                var info = msComputeLiveHwStatus();
+                if (!info) { box.classList.add("hidden-view"); return; }
+                box.classList.remove("hidden-view");
+                box.textContent = info.statusText;
+                box.className = "text-xs font-extrabold rounded-xl px-3 py-2 border " + (
+                    info.tone === "red" ? "bg-red-50 border-red-200 text-red-700"
+                    : (info.tone === "blue" ? "bg-blue-50 border-blue-200 text-blue-800"
+                    : "bg-emerald-50 border-emerald-300 text-[#064E3B]")
+                );
+            }
+            function msShiftDateField(target, deltaVal) {
+                var form = msDateField("form");
+                if (!form) return;
+                var inp = msDateField(target);
+                if (!inp) return;
+                if (deltaVal === "clear") {
+                    inp.value = "";
+                    msDateField("error").textContent = "";
+                    msUpdateLivePreview();
+                    return;
+                }
+                if (deltaVal === "today9pm") {
+                    inp.value = getDefaultExtension9PmYemen(Date.now());
+                    msDateField("error").textContent = "";
+                    msUpdateLivePreview();
+                    return;
+                }
+                if (deltaVal === "now24") {
+                    inp.value = msYemenLocal(Date.now() + 24 * 3600000);
+                    msDateField("error").textContent = "";
+                    msUpdateLivePreview();
+                    return;
+                }
+                var hrs = Number(deltaVal);
+                if (!Number.isFinite(hrs) || hrs === 0) return;
+                var curTs = msTimestamp(inp.value);
+                var baseMs = curTs ? Date.parse(curTs) : NaN;
+                if (!Number.isFinite(baseMs)) {
+                    if (target === "end") {
+                        var liveInfo = msComputeLiveHwStatus();
+                        baseMs = liveInfo && Number.isFinite(liveInfo.dueMs) ? liveInfo.dueMs : Date.now();
+                    } else {
+                        baseMs = Date.now();
+                    }
+                }
+                var nextMs = baseMs + hrs * 3600000;
+                inp.value = msYemenLocal(nextMs);
+                if (target === "main") {
+                    var v = msTimestamp(inp.value);
+                    msDateField("weekday").value = v ? String(new Date(inp.value.slice(0, 10) + "T00:00:00Z").getUTCDay()) : "";
+                }
+                msDateField("error").textContent = "";
+                msUpdateLivePreview();
             }
             function msScheduleSubmit(e){
                 e.preventDefault();
@@ -5599,6 +5714,17 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 msDateField("main").addEventListener("change",function(){
                     var v=msTimestamp(this.value);
                     msDateField("weekday").value=v?String(new Date(this.value.slice(0,10)+"T00:00:00Z").getUTCDay()):"";
+                    msUpdateLivePreview();
+                });
+                msDateField("start").addEventListener("input", msUpdateLivePreview);
+                msDateField("start").addEventListener("change", msUpdateLivePreview);
+                msDateField("end").addEventListener("input", msUpdateLivePreview);
+                msDateField("end").addEventListener("change", msUpdateLivePreview);
+                document.querySelectorAll("[data-ms-shift]").forEach(function(btn){
+                    btn.addEventListener("click",function(){
+                        var parts = String(btn.getAttribute("data-ms-shift") || "").split("|");
+                        if (parts.length === 2) msShiftDateField(parts[0], parts[1]);
+                    });
                 });
                 document.querySelectorAll("[data-ms-close-add]").forEach(function(btn){
                     btn.addEventListener("click",function(){
@@ -6206,6 +6332,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 if (tabName === "lessons") {
                     state.activeLessonId = null;
+                    state.selectedStudentWeek = "AUTO";
                     document.getElementById("student-lesson-reader-view").classList.add("hidden-view");
                     document.getElementById("student-lessons-list-view").classList.remove("hidden-view");
                     state.pendingScrollToTodayStudent = true;
@@ -6300,17 +6427,27 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
             function scrollToTodayLessonCard(containerEl) {
                 if (!containerEl) return;
-                requestAnimationFrame(function() {
-                    var target = containerEl.querySelector('[data-today-lesson-card="1"]');
-                    if (target && typeof target.scrollIntoView === "function") {
+                var doScroll = function() {
+                    var target = containerEl.querySelector('[data-today-lesson-card="1"]') || containerEl.querySelector('[data-current-lesson-card="1"]');
+                    if (target && target.offsetParent !== null && typeof target.scrollIntoView === "function") {
                         target.scrollIntoView({ behavior: "smooth", block: "center" });
                     }
+                };
+                requestAnimationFrame(function() {
+                    requestAnimationFrame(doScroll);
                 });
+                setTimeout(doScroll, 180);
             }
             function getLessonEffectiveIso(l) {
                 if (!l) return "";
-                return (typeof mosqueIso === "function" ? mosqueIso(l.lessonScheduledAt || l.publishedAt || l.gregorianDate) : "") ||
-                    (typeof l.gregorianDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.gregorianDate) ? l.gregorianDate : "");
+                if (typeof mosqueV5LessonDate === "function") {
+                    var v5d = mosqueV5LessonDate(l);
+                    if (v5d) return v5d;
+                }
+                if (typeof mosqueIso === "function") {
+                    return mosqueIso(l.lessonScheduledAt) || mosqueIso(l.gregorianDate) || mosqueIso(l.publishedAt) || "";
+                }
+                return (typeof l.gregorianDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.gregorianDate) ? l.gregorianDate : "");
             }
             function isTodayLessonObj(l) {
                 var today = typeof attendanceTodayIso === "function" ? attendanceTodayIso() : new Date().toISOString().slice(0, 10);
@@ -6319,7 +6456,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function getCurrentWeekForLessons(lessons) {
                 if (!lessons || !lessons.length) return 1;
                 var today = typeof attendanceTodayIso === "function" ? attendanceTodayIso() : new Date().toISOString().slice(0, 10);
-                var todayMatch = lessons.find(function(l) { return getLessonEffectiveIso(l) === today; });
+                var todayMatch = lessons.find(function(l) { return !l.isWednesdayReview && getLessonEffectiveIso(l) === today; }) ||
+                    lessons.find(function(l) { return getLessonEffectiveIso(l) === today; });
                 if (todayMatch) return Number(todayMatch.weekNumber) || 1;
                 var arrived = lessons.filter(function(l) {
                     var d = getLessonEffectiveIso(l);
@@ -6343,8 +6481,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
                 var weeks = Object.keys(weeksSet).map(Number).sort(function(a, b) { return a - b; });
                 if (state.selectedStudentWeek === "AUTO") {
-                    var curW = getCurrentWeekForLessons(bookLessons);
-                    state.selectedStudentWeek = weeks.indexOf(curW) !== -1 ? String(curW) : (weeks.length ? String(weeks[0]) : "ALL");
+                    if (bookLessons.length) {
+                        var curW = getCurrentWeekForLessons(bookLessons);
+                        state.selectedStudentWeek = weeks.indexOf(curW) !== -1 ? String(curW) : (weeks.length ? String(weeks[0]) : "ALL");
+                    }
                 }
                 if (state.selectedStudentWeek !== "ALL" && weeks.indexOf(Number(state.selectedStudentWeek)) === -1) {
                     var fallbackW = getCurrentWeekForLessons(bookLessons);
@@ -8303,7 +8443,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (target) target.classList.remove("hidden-view");
 
                 if (tabName === "overview") renderAdminOverview();
-                if (tabName === "lessons") { state.pendingScrollToTodayAdmin = true; renderAdminLessons(); }
+                if (tabName === "lessons") { state.adminSelectedWeek = "AUTO"; state.pendingScrollToTodayAdmin = true; renderAdminLessons(); }
                 if (tabName === "exams") renderAdminExams();
                 if (tabName === "ai") refreshAITargetDropdown();
                 if (tabName === "students") renderAdminStudentsSection();
@@ -8606,8 +8746,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 bookLessons.forEach(function(l) { weeksSet[Number(l.weekNumber) || 1] = true; });
                 var weeks = Object.keys(weeksSet).map(Number).sort(function(a, b) { return a - b; });
                 if (state.adminSelectedWeek === "AUTO" || (state.adminSelectedWeek !== "ALL" && weeks.indexOf(Number(state.adminSelectedWeek)) === -1)) {
-                    var adCurW = getCurrentWeekForLessons(bookLessons);
-                    state.adminSelectedWeek = weeks.indexOf(adCurW) !== -1 ? String(adCurW) : (weeks.length ? String(weeks[0]) : "ALL");
+                    if (bookLessons.length) {
+                        var adCurW = getCurrentWeekForLessons(bookLessons);
+                        state.adminSelectedWeek = weeks.indexOf(adCurW) !== -1 ? String(adCurW) : (weeks.length ? String(weeks[0]) : "ALL");
+                    }
                 }
                 var weekTabsEl = document.getElementById("admin-week-tabs");
                 var weekHtml = '<button type="button" data-ad-pick-week="ALL" class="btn-tap shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl font-extrabold text-xs cursor-pointer ' +
@@ -8693,11 +8835,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             '<div class="flex flex-wrap items-center gap-1.5">' +
                                 '<button type="button" data-toggle-lesson-publish="' + esc(l.id) + '" class="btn-tap px-3 py-1.5 rounded-xl font-extrabold text-xs cursor-pointer ' + (l.published ? 'bg-amber-100 hover:bg-amber-200 text-[#92400E]' : 'bg-emerald-600 hover:bg-emerald-700 text-white') + '">' + (l.published ? '🙈 إخفاء' : '👁️ عرض للطلاب') + '</button>' +
                                 (l.published && !course && !l.isWednesdayReview && !isLessonVisibleToStudentToday(l) ? '<button type="button" data-toggle-force-show="' + esc(l.id) + '" class="btn-tap px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs cursor-pointer">⚡ إظهار فوراً للطلاب</button>' : '') +
-                                (l.published && !course && !l.isWednesdayReview && isLessonVisibleToStudentToday(l) ? '<button type="button" data-extend-lesson-deadline="' + esc(l.id) + '" class="btn-tap px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-extrabold text-xs cursor-pointer">⏰ تمديد يومين</button>' : '') +
                                 (course && !course.attendanceOnly && l.published && qs.length && !mosqueWeeklyHomeworkSent(l) ? '<button type="button" data-mosque-send-weekly="'+esc(l.id)+'" class="px-3 py-2 rounded-xl bg-blue-700 text-white text-xs">إرسال الواجب • مهلة ٧ أيام</button>' : '') +
                                 (!l.isWednesdayReview && !(course && course.attendanceOnly) ? '<button type="button" data-open-q-modal="homework|' + esc(l.id) + '" class="btn-tap px-3 py-1.5 rounded-xl bg-[#064E3B] text-white font-bold text-xs cursor-pointer">+ سؤال يدوي</button>' +
                                 '<button type="button" data-open-lesson-ai-hw="' + esc(l.id) + '" class="btn-tap px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-300 font-extrabold text-xs cursor-pointer">✨ توليد بـ Gemini</button>' : '') +
-                                '<button type="button" data-ms-lesson="'+esc(l.id)+'" class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 font-bold text-xs">مواعيد الدرس والواجب</button>' +
+                                '<button type="button" data-ms-lesson="'+esc(l.id)+'" class="btn-tap px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-extrabold text-xs cursor-pointer">🗓️ مواعيد الدرس والواجب</button>' +
                                 '<button type="button" data-edit-lesson="' + esc(l.id) + '" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">تعديل</button>' +
                                 '<button type="button" data-del-lesson="' + esc(l.id) + '" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs cursor-pointer">حذف</button>' +
                             '</div>' +
@@ -13951,6 +14092,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 <select id="ms-weekday" class="w-full p-2 border rounded-xl"><option value="">اختر اليوم</option><option value="6">السبت</option><option value="0">الأحد</option><option value="1">الاثنين</option><option value="2">الثلاثاء</option><option value="3">الأربعاء</option><option value="4">الخميس</option><option value="5">الجمعة</option></select></div>
             <label class="block text-xs font-bold" for="ms-main" id="ms-main-label"></label>
             <input type="datetime-local" id="ms-main" class="w-full min-w-0 p-2 border rounded-xl">
+            <div id="ms-main-shift-wrap" class="flex flex-wrap gap-1.5">
+                <button type="button" data-ms-shift="main|-24" class="btn-tap px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-extrabold cursor-pointer">− يوم</button>
+                <button type="button" data-ms-shift="main|24" class="btn-tap px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#064E3B] border border-emerald-300 text-[11px] font-extrabold cursor-pointer">+ يوم</button>
+                <button type="button" data-ms-shift="main|-1" class="btn-tap px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold cursor-pointer">− ساعة</button>
+                <button type="button" data-ms-shift="main|1" class="btn-tap px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold cursor-pointer">+ ساعة</button>
+            </div>
             <input type="hidden" id="ms-fallback">
             <div id="ms-exam-close-wrap" class="hidden-view space-y-2 p-3 rounded-xl bg-red-50/70 border border-red-200">
                 <label class="block text-xs font-extrabold text-red-900" for="ms-exam-close">🔒 موعد إقفال الاختبار (اختياري — بتوقيت اليمن)</label>
@@ -13964,13 +14111,25 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 <p class="text-[11px] text-slate-600 font-semibold">بعد هذا الموعد يُقفل الاختبار تلقائياً على الطلاب مع بقاء مراجعة درجات من أتمّوه.</p>
             </div>
             <p class="text-xs text-slate-500" id="ms-existing"></p>
-            <fieldset id="ms-homework" class="space-y-2 p-2 bg-slate-50 rounded-xl border">
-                <legend class="font-bold text-sm">موعد الواجب</legend>
+            <fieldset id="ms-homework" class="space-y-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                <legend class="font-extrabold text-sm text-[#064E3B] px-1">موعد الواجب</legend>
+                <p id="ms-hw-live-status" class="text-xs font-extrabold rounded-xl px-3 py-2 border bg-emerald-50 border-emerald-300 text-[#064E3B]"></p>
                 <p class="text-xs text-slate-500" id="ms-homework-current"></p>
+                <div class="space-y-1.5">
+                    <span class="block text-xs font-extrabold text-slate-800">تعديل مهلة انتهاء الواجب بسرعة:</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" data-ms-shift="end|-24" class="btn-tap px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold cursor-pointer">− يوم</button>
+                        <button type="button" data-ms-shift="end|24" class="btn-tap px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">+ يوم</button>
+                        <button type="button" data-ms-shift="end|-1" class="btn-tap px-2.5 py-1.5 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer">− ساعة</button>
+                        <button type="button" data-ms-shift="end|1" class="btn-tap px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-[#064E3B] border border-emerald-300 text-xs font-bold cursor-pointer">+ ساعة</button>
+                        <button type="button" data-ms-shift="end|today9pm" class="btn-tap px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-300 text-xs font-extrabold cursor-pointer">🕘 اليوم 9 م</button>
+                        <button type="button" data-ms-shift="end|now24" class="btn-tap px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-extrabold cursor-pointer">من الآن +يوم</button>
+                    </div>
+                </div>
                 <label class="block text-xs font-bold" for="ms-start">فتح الواجب (اختياري)</label>
-                <input type="datetime-local" id="ms-start" class="w-full min-w-0 p-2 border rounded-xl">
+                <input type="datetime-local" id="ms-start" class="w-full min-w-0 p-2 border rounded-xl bg-white">
                 <label class="block text-xs font-bold" for="ms-end">آخر موعد للتسليم (اختياري)</label>
-                <input type="datetime-local" id="ms-end" class="w-full min-w-0 p-2 border rounded-xl">
+                <input type="datetime-local" id="ms-end" class="w-full min-w-0 p-2 border rounded-xl bg-white">
                 <p class="text-xs text-slate-500">الحقول الفارغة تستعمل الموعد المعتاد. المهلة الأسبوعية الافتراضية ٧ أيام من فتح الواجب.</p>
             </fieldset>
             <p id="ms-error" aria-live="polite" class="text-xs font-bold text-red-700"></p>

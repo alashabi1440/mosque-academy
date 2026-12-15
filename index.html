@@ -519,8 +519,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
             </div>
             <div class="space-y-1.5 pt-2 border-t border-white/15">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
-                    <span id="student-quick-progress-text" class="px-2.5 py-1 rounded-xl bg-white/15 text-white border border-white/25">التقدم: 0%</span>
-                    <span id="student-quick-score-text" class="px-2.5 py-1 rounded-xl bg-[#D97706] text-white shadow-sm">الدرجات: 0</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="student-quick-progress-text" data-quick-nav-tab="homework" class="btn-tap px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 cursor-pointer">التقدم: 0%</button>
+                        <button type="button" id="student-quick-unsolved-btn" data-quick-nav-tab="homework" data-st-hw-jump="unsolved" class="hidden-view btn-tap px-2.5 py-1 rounded-xl bg-red-600/90 hover:bg-red-600 text-white border border-red-300/40 shadow-sm cursor-pointer">📝 واجبات لم تُحل: 0 ←</button>
+                    </div>
+                    <button type="button" id="student-quick-score-text" data-quick-nav-tab="grades" class="btn-tap px-2.5 py-1 rounded-xl bg-[#D97706] hover:bg-amber-600 text-white shadow-sm cursor-pointer">الدرجات: 0</button>
                 </div>
                 <div class="w-full bg-white/20 rounded-full h-2.5 overflow-hidden">
                     <div id="student-progress-bar-fill" class="bg-[#FBBF24] h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
@@ -631,6 +634,29 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         </button>
                     </div>
 
+                    <!-- التسجيل الصوتي للدرس (فوق المتن مباشرة للاستماع والحفظ) -->
+                    <div id="reader-audio-block" class="hidden-view p-3.5 sm:p-4 rounded-2xl bg-gradient-to-l from-emerald-50 to-teal-50/80 border-2 border-emerald-300 shadow-sm space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h5 class="text-sm sm:text-base font-extrabold text-[#064E3B] flex items-center gap-1.5">
+                                    <span>🎧</span><span>التسجيل الصوتي للدرس</span>
+                                </h5>
+                                <p class="text-[11px] font-bold text-emerald-800/80">شغّل الصوت وتابع قراءة وحفظ المتن بالأسفل</p>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="btn-reader-audio-loop" class="btn-tap px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-[#064E3B] border border-emerald-300 text-[11px] font-extrabold cursor-pointer" title="تكرار الصوت تلقائياً للحفظ">🔁 تكرار</button>
+                                <button type="button" id="btn-reader-audio-speed" class="btn-tap px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-[#064E3B] border border-emerald-300 text-[11px] font-extrabold cursor-pointer" title="تغيير سرعة الصوت"><bdi dir="ltr">1x</bdi></button>
+                            </div>
+                        </div>
+                        <div id="reader-audio-status-wrap" class="hidden-view flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                            <p id="reader-audio-status" class="text-xs font-extrabold text-amber-800"></p>
+                            <button type="button" id="btn-reader-audio-retry" class="hidden-view btn-tap px-2.5 py-1 rounded-lg bg-[#064E3B] text-white text-[11px] font-extrabold cursor-pointer shrink-0">🔄 إعادة المحاولة</button>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white border border-emerald-200">
+                            <audio id="reader-audio-player" controls preload="metadata" class="w-full"></audio>
+                        </div>
+                    </div>
+
                     <!-- قسم 1: المتن المقرر -->
                     <div id="reader-matn-section" class="space-y-4 p-4 sm:p-5 rounded-2xl border-2 border-amber-300/80 matn-box">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
@@ -669,13 +695,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             <div id="reader-pdf-pages-container" class="space-y-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-300 block"></div>
                         </div>
 
-                        <div id="reader-audio-block" class="hidden-view space-y-2">
-                            <h5 class="text-sm font-extrabold text-[#064E3B]">🎧 التسجيل الصوتي للدرس:</h5>
-                            <div class="p-4 rounded-2xl bg-white border border-emerald-200">
-                                <audio id="reader-audio-player" controls class="w-full"></audio>
-                            </div>
-                        </div>
-
                         <div id="reader-video-block" class="hidden-view space-y-2">
                             <h5 class="text-sm font-extrabold text-[#064E3B]">🎬 المقطع المرئي للشرح:</h5>
                             <div id="reader-video-wrapper" class="rounded-2xl overflow-hidden border border-slate-300 bg-black"></div>
@@ -701,11 +720,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         <!-- 1.2 تبويب الواجبات اليومية -->
         <section id="st-panel-homework" class="st-panel hidden-view space-y-4">
-            <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h3 class="text-base sm:text-lg font-black text-[#064E3B] flex items-center gap-2"><span>📝</span><span>الواجبات اليومية ومراجعة الدروس</span></h3>
-                    <p class="text-xs sm:text-sm font-bold text-slate-600 mt-0.5">اضغط على الزر الأخضر «ابدأ حل الواجب» للدخول للأسئلة، أو «مراجعة إجاباتي» للاطلاع على درجتك.</p>
+            <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-[#064E3B] flex items-center gap-2"><span>📝</span><span>الواجبات اليومية ومراجعة الدروس</span></h3>
+                        <p class="text-xs sm:text-sm font-bold text-slate-600 mt-0.5">تظهر هنا جميع الواجبات (المحلولة وغير المحلولة). اضغط «ابدأ حل الواجب» أو «افتح الدرس» لإتمام أي واجب متبقٍ.</p>
+                    </div>
                 </div>
+                <div id="student-hw-filter-bar" class="flex flex-wrap items-center gap-2"></div>
+                <div id="student-hw-other-books-bar" class="hidden-view p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-[#92400E] flex flex-wrap items-center gap-2"></div>
             </div>
             <div id="student-hw-list-view" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
 
@@ -750,7 +773,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         </div>
                         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                             <span class="text-xs font-bold text-slate-600 block">الدرجة</span>
-                            <span id="res-box-fraction" class="text-2xl font-extrabold text-slate-900">0/0</span>
+                            <span id="res-box-fraction" dir="ltr" class="inline-block text-2xl font-extrabold text-slate-900">0 / 0</span>
                         </div>
                         <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
                             <span class="text-xs font-bold text-[#92400E] block">النتيجة والتقدير</span>
@@ -1423,19 +1446,31 @@ Check your Browserslist config to be sure that your targets are set up correctly
             <div class="p-5 space-y-4">
                 <p id="dialog-message" class="text-sm font-bold text-slate-700 leading-relaxed"></p>
                 <input type="text" id="dialog-input" class="hidden-view w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold outline-none focus:border-[#064E3B]">
-                <div id="dialog-extension" class="hidden-view space-y-2">
+                <div id="dialog-extension" class="hidden-view space-y-2.5">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" id="btn-ext-today-9pm" class="btn-tap px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-300 text-xs font-extrabold cursor-pointer">🕘 اليوم الساعة 9:00 م</button>
+                        <button type="button" id="btn-ext-plus-2h" class="btn-tap px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#064E3B] border border-emerald-200 text-xs font-extrabold cursor-pointer">+2 ساعة من الآن</button>
+                        <button type="button" id="btn-ext-plus-6h" class="btn-tap px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#064E3B] border border-emerald-200 text-xs font-extrabold cursor-pointer">+6 ساعات من الآن</button>
+                        <button type="button" id="btn-ext-plus-24h" class="btn-tap px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-extrabold cursor-pointer">+24 ساعة (يوم)</button>
+                    </div>
                     <label for="extension-mode" class="block text-sm font-bold">طريقة التمديد</label>
                     <select id="extension-mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base">
-                        <option value="days">بالأيام</option><option value="hours">بالساعات</option><option value="date">تاريخ ووقت محددان</option>
+                        <option value="hours">بالساعات (من الوقت الحالي)</option>
+                        <option value="days">بالأيام (من الوقت الحالي)</option>
+                        <option value="date">تاريخ ووقت محددان (إلى ساعة محددة)</option>
                     </select>
-                    <label id="extension-label" for="extension-amount" class="block text-sm font-bold">عدد الأيام</label>
-                    <input id="extension-amount" type="text" inputmode="numeric" dir="ltr" value="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base">
+                    <label id="extension-label" for="extension-amount" class="block text-sm font-bold">عدد الساعات من الآن</label>
+                    <input id="extension-amount" type="text" inputmode="decimal" dir="ltr" value="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base">
                     <input id="extension-date" type="datetime-local" dir="ltr" class="hidden-view w-full rounded-lg border border-slate-300 px-3 py-2 text-base">
+                    <p id="extension-preview" class="text-xs font-extrabold text-[#064E3B] bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2"></p>
                     <p id="extension-error" role="alert" class="text-sm font-bold text-red-700"></p>
                 </div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                    <button type="button" id="btn-dialog-cancel" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">إلغاء</button>
-                    <button type="button" id="btn-dialog-confirm" class="btn-tap px-5 py-2 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white font-extrabold text-xs cursor-pointer">تأكيد</button>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" id="btn-dialog-remove-extension" class="hidden-view btn-tap px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-extrabold text-xs cursor-pointer">🗑️ إلغاء التمديد</button>
+                    <div class="flex items-center gap-2 mr-auto">
+                        <button type="button" id="btn-dialog-cancel" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">إلغاء</button>
+                        <button type="button" id="btn-dialog-confirm" class="btn-tap px-5 py-2 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white font-extrabold text-xs cursor-pointer">تأكيد</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1690,7 +1725,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
                             <label class="block text-xs font-bold text-slate-700">🎧 ملف صوتي:</label>
                             <input type="file" id="lesson-file-audio" accept="audio/*" class="w-full text-[11px]">
-                            <input type="url" id="lesson-url-audio" placeholder="أو رابط صوتي" dir="ltr" class="w-full px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 text-[11px] text-left">
+                            <input type="text" id="lesson-url-audio" placeholder="أو رابط صوتي أو مسار ./audio/d1.mp3" dir="ltr" class="w-full px-2 py-1 rounded-lg border border-slate-300 bg-slate-50 text-[11px] text-left">
                         </div>
                         <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
                             <label class="block text-xs font-bold text-slate-700">🎬 فيديو قصير:</label>
@@ -1731,6 +1766,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         </div>
                         <audio id="existing-lesson-audio-player" controls class="w-full"></audio>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btn-existing-audio-resync" class="btn-tap px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">☁️ مزامنة الصوت للطلاب الآن</button>
                             <button type="button" id="btn-existing-audio-trim" class="btn-tap px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-300 text-xs font-extrabold cursor-pointer">✂️ فتح في أداة القص</button>
                             <button type="button" id="btn-existing-audio-delete" class="btn-tap px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold cursor-pointer">🗑️ حذف الصوت من الدرس</button>
                         </div>
@@ -2164,8 +2200,61 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
             var MediaDB = {
                 db: null,
+                _initPromise: null,
+                _blobUrls: {},
+                CHUNK_SIZE: 500000,
+                MAX_CHUNKS: 32,
+                lastCloudSync: null,
+                lastCloudError: "",
+                _legacySyncStarted: false,
+                safeKey: function(key) {
+                    return String(key || "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+                },
+                normalizeUrl: function(ref) {
+                    var s = String(ref || "").trim();
+                    if (!s || s.startsWith("data:") || s.startsWith("blob:")) return s;
+                    var gdMatch = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([a-zA-Z0-9_-]+)/);
+                    if (gdMatch && gdMatch[1]) {
+                        return "https://drive.google.com/uc?export=download&id=" + gdMatch[1];
+                    }
+                    return s;
+                },
+                dataUrlToBlob: function(dataUrl) {
+                    try {
+                        var s = String(dataUrl || "");
+                        if (!s.startsWith("data:")) return null;
+                        var comma = s.indexOf(",");
+                        if (comma === -1) return null;
+                        var header = s.slice(5, comma);
+                        var mime = (header.split(";")[0] || "application/octet-stream").trim();
+                        var b64 = s.slice(comma + 1);
+                        var bin = atob(b64);
+                        var len = bin.length;
+                        var arr = new Uint8Array(len);
+                        for (var i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+                        return new Blob([arr], { type: mime });
+                    } catch (_) {
+                        return null;
+                    }
+                },
+                toPlayableUrl: function(src, slotKey) {
+                    if (!src || typeof src !== "string") return "";
+                    if (!src.startsWith("data:")) return MediaDB.normalizeUrl(src);
+                    if (typeof URL === "undefined" || !URL.createObjectURL || typeof Blob === "undefined") return src;
+                    var blob = MediaDB.dataUrlToBlob(src);
+                    if (!blob) return src;
+                    var slot = slotKey || "default";
+                    if (MediaDB._blobUrls[slot]) {
+                        try { URL.revokeObjectURL(MediaDB._blobUrls[slot]); } catch (_) {}
+                    }
+                    var objUrl = URL.createObjectURL(blob);
+                    MediaDB._blobUrls[slot] = objUrl;
+                    return objUrl;
+                },
                 init: function() {
-                    return new Promise(function(resolve) {
+                    if (MediaDB.db) return Promise.resolve(MediaDB.db);
+                    if (MediaDB._initPromise) return MediaDB._initPromise;
+                    MediaDB._initPromise = new Promise(function(resolve) {
                         try {
                             if (!window.indexedDB) { resolve(null); return; }
                             var req = indexedDB.open("MosqueAcademyMediaDB", 1);
@@ -2179,27 +2268,42 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             req.onerror = function() { resolve(null); };
                         } catch (e) { resolve(null); }
                     });
+                    return MediaDB._initPromise;
                 },
-                save: function(key, dataUrl) {
+                ensureInit: async function() {
+                    if (!MediaDB.db) await MediaDB.init();
+                    return MediaDB.db;
+                },
+                waitForCloud: async function(maxMs) {
+                    if (typeof state !== "undefined" && state.db && state.fbFS) return true;
+                    var limit = Number(maxMs) || 6000;
+                    var start = Date.now();
+                    while ((Date.now() - start) < limit) {
+                        await new Promise(function(r) { setTimeout(r, 120); });
+                        if (typeof state !== "undefined" && state.db && state.fbFS) return true;
+                    }
+                    return !!(typeof state !== "undefined" && state.db && state.fbFS);
+                },
+                putLocal: async function(key, dataUrl) {
+                    await MediaDB.ensureInit();
                     return new Promise(function(resolve) {
                         if (!MediaDB.db) {
                             try { localStorage.setItem("media_" + key, dataUrl); } catch (e) {}
-                            resolve("idb:" + key);
+                            resolve(true);
                             return;
                         }
                         try {
                             var tx = MediaDB.db.transaction("media", "readwrite");
                             tx.objectStore("media").put(dataUrl, key);
-                            tx.oncomplete = function() { resolve("idb:" + key); };
-                            tx.onerror = function() { resolve(dataUrl); };
-                        } catch (e) { resolve(dataUrl); }
+                            tx.oncomplete = function() { resolve(true); };
+                            tx.onerror = function() { resolve(false); };
+                        } catch (e) { resolve(false); }
                     });
                 },
-                get: function(ref) {
+                getLocal: async function(key) {
+                    if (!key) return "";
+                    await MediaDB.ensureInit();
                     return new Promise(function(resolve) {
-                        if (!ref || typeof ref !== "string") { resolve(""); return; }
-                        if (!ref.startsWith("idb:")) { resolve(ref); return; }
-                        var key = ref.slice(4);
                         if (!MediaDB.db) {
                             try { resolve(localStorage.getItem("media_" + key) || ""); } catch (e) { resolve(""); }
                             return;
@@ -2211,6 +2315,245 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             req.onerror = function() { resolve(""); };
                         } catch (e) { resolve(""); }
                     });
+                },
+                uploadViaFirebaseStorage: async function(key, dataUrl) {
+                    if (typeof state === "undefined" || !state.fbApp) return { ok: false, reason: "no_app" };
+                    try {
+                        var blob = MediaDB.dataUrlToBlob(dataUrl);
+                        if (!blob) return { ok: false, reason: "bad_blob" };
+                        var stMod = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js");
+                        var storage = stMod.getStorage(state.fbApp);
+                        var ext = (blob.type && blob.type.indexOf("mpeg") !== -1) ? "mp3" : (blob.type && blob.type.indexOf("wav") !== -1 ? "wav" : (blob.type && blob.type.indexOf("mp4") !== -1 ? "m4a" : "bin"));
+                        var storageRef = stMod.ref(storage, "mosque_media/" + MediaDB.safeKey(key) + "." + ext);
+                        await stMod.uploadBytes(storageRef, blob, { contentType: blob.type || "audio/mpeg" });
+                        var url = await stMod.getDownloadURL(storageRef);
+                        return { ok: true, mode: "storage", ref: url, url: url, size: dataUrl.length };
+                    } catch (err) {
+                        return { ok: false, reason: "storage_error", error: err && err.message ? err.message : String(err) };
+                    }
+                },
+                uploadToCloud: async function(key, dataUrl) {
+                    if (!key || !dataUrl || typeof dataUrl !== "string") return { ok: false, reason: "empty" };
+                    var ready = await MediaDB.waitForCloud(6000);
+                    if (!ready) return { ok: false, reason: "offline", error: "غير متصل بالسحابة حالياً" };
+                    var payload = dataUrl;
+                    // ضغط تلقائي للصوت WAV الضخم قبل الرفع السحابي
+                    if (payload.startsWith("data:audio/wav") && payload.length > MediaDB.CHUNK_SIZE * 10 && typeof audioBufferToWavDataUrl === "function") {
+                        try {
+                            var resp = await fetch(payload);
+                            var arrBuf = await resp.arrayBuffer();
+                            var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                            if (AudioCtx) {
+                                var ctx = new AudioCtx();
+                                var decoded = await ctx.decodeAudioData(arrBuf);
+                                payload = audioBufferToWavDataUrl(decoded);
+                                if (ctx.close) ctx.close();
+                                await MediaDB.putLocal(key, payload);
+                            }
+                        } catch (_) {}
+                    }
+                    // المستوى 1: رفع مجزأ داخل مجموعة Firestore mosque_platform_v7
+                    var total = Math.max(1, Math.ceil(payload.length / MediaDB.CHUNK_SIZE));
+                    var fsError = "";
+                    if (total <= MediaDB.MAX_CHUNKS) {
+                        var docBase = "media__" + MediaDB.safeKey(key);
+                        try {
+                            var chunkIndices = [];
+                            for (var i = 1; i < total; i++) chunkIndices.push(i);
+                            for (var b = 0; b < chunkIndices.length; b += 5) {
+                                var batch = chunkIndices.slice(b, b + 5);
+                                await Promise.all(batch.map(function(ci) {
+                                    var part = payload.slice(ci * MediaDB.CHUNK_SIZE, (ci + 1) * MediaDB.CHUNK_SIZE);
+                                    return state.fbFS.setDoc(
+                                        state.fbFS.doc(state.db, "mosque_platform_v7", docBase + "__c" + ci),
+                                        { data: part, index: ci, key: key }
+                                    );
+                                }));
+                            }
+                            await state.fbFS.setDoc(
+                                state.fbFS.doc(state.db, "mosque_platform_v7", docBase),
+                                {
+                                    kind: "media_manifest",
+                                    key: key,
+                                    chunks: total,
+                                    size: payload.length,
+                                    updatedAt: new Date().toISOString(),
+                                    data: payload.slice(0, MediaDB.CHUNK_SIZE)
+                                }
+                            );
+                            MediaDB.lastCloudError = "";
+                            return { ok: true, mode: "firestore", ref: "idb:" + key, chunks: total, size: payload.length };
+                        } catch (err) {
+                            fsError = err && err.message ? err.message : String(err);
+                        }
+                    } else {
+                        fsError = "too_large";
+                    }
+
+                    // المستوى 2: بديل تلقائي عبر Firebase Storage
+                    var stRes = await MediaDB.uploadViaFirebaseStorage(key, payload);
+                    if (stRes && stRes.ok) {
+                        MediaDB.lastCloudError = "";
+                        return stRes;
+                    }
+
+                    // المستوى 3: دمج مباشر داخل وثيقة الدرس للملفات الصوتية الصغيرة إذا كانت صلاحيات المستندات الإضافية مقيدة
+                    try {
+                        var curStateSize = JSON.stringify((typeof state !== "undefined" && state.data) || {}).length;
+                        if (payload.startsWith("data:audio/") && payload.length <= 280000 && (curStateSize + payload.length) < 780000) {
+                            MediaDB.lastCloudError = "";
+                            return { ok: true, mode: "inline", ref: payload, size: payload.length };
+                        }
+                    } catch (_) {}
+
+                    var sizeMB = (payload.length / (1024 * 1024)).toFixed(1);
+                    if (fsError === "too_large") {
+                        MediaDB.lastCloudError = "حجم الصوت (" + sizeMB + "MB) أكبر من الحد المسموح.";
+                        return { ok: false, reason: "too_large", chunks: total, sizeMB: sizeMB, error: MediaDB.lastCloudError };
+                    }
+                    MediaDB.lastCloudError = fsError || (stRes && stRes.error) || "تعذر الرفع إلى السحابة";
+                    return { ok: false, reason: "error", sizeMB: sizeMB, error: MediaDB.lastCloudError };
+                },
+                hasInCloud: async function(key) {
+                    if (!key) return false;
+                    var ready = await MediaDB.waitForCloud(4000);
+                    if (!ready) return false;
+                    try {
+                        var snap = await state.fbFS.getDoc(state.fbFS.doc(state.db, "mosque_platform_v7", "media__" + MediaDB.safeKey(key)));
+                        return snap.exists();
+                    } catch (_) { return false; }
+                },
+                fetchFromCloud: async function(key) {
+                    if (!key) return "";
+                    var ready = await MediaDB.waitForCloud(7000);
+                    if (!ready) {
+                        MediaDB.lastCloudError = "لم يكتمل الاتصال بالسحابة بعد";
+                        return "";
+                    }
+                    var docBase = "media__" + MediaDB.safeKey(key);
+                    try {
+                        var snap = await state.fbFS.getDoc(state.fbFS.doc(state.db, "mosque_platform_v7", docBase));
+                        if (!snap.exists()) {
+                            MediaDB.lastCloudError = "not_found";
+                            return "";
+                        }
+                        var meta = snap.data() || {};
+                        var total = Math.max(1, Number(meta.chunks) || 1);
+                        var first = typeof meta.data === "string" ? meta.data : "";
+                        if (!first) { MediaDB.lastCloudError = "empty_doc"; return ""; }
+                        var full = first;
+                        if (total > 1) {
+                            var fetches = [];
+                            for (var i = 1; i < total; i++) {
+                                fetches.push(state.fbFS.getDoc(state.fbFS.doc(state.db, "mosque_platform_v7", docBase + "__c" + i)));
+                            }
+                            var snaps = await Promise.all(fetches);
+                            for (var j = 0; j < snaps.length; j++) {
+                                if (!snaps[j].exists()) { MediaDB.lastCloudError = "missing_chunk_" + (j + 1); return ""; }
+                                var chunkData = snaps[j].data();
+                                full += (chunkData && typeof chunkData.data === "string") ? chunkData.data : "";
+                            }
+                        }
+                        if (full) {
+                            await MediaDB.putLocal(key, full);
+                            MediaDB.lastCloudError = "";
+                        }
+                        return full;
+                    } catch (err) {
+                        MediaDB.lastCloudError = err && err.message ? err.message : String(err);
+                        return "";
+                    }
+                },
+                deleteFromCloud: async function(ref) {
+                    if (!ref || typeof ref !== "string" || !ref.startsWith("idb:")) return;
+                    if (typeof state === "undefined" || !state.db || !state.fbFS || !state.fbFS.deleteDoc) return;
+                    var key = ref.slice(4);
+                    var docBase = "media__" + MediaDB.safeKey(key);
+                    try {
+                        var snap = await state.fbFS.getDoc(state.fbFS.doc(state.db, "mosque_platform_v7", docBase));
+                        var total = snap.exists() ? Math.max(1, Number((snap.data() || {}).chunks) || 1) : 1;
+                        var dels = [state.fbFS.deleteDoc(state.fbFS.doc(state.db, "mosque_platform_v7", docBase))];
+                        for (var i = 1; i < total; i++) {
+                            dels.push(state.fbFS.deleteDoc(state.fbFS.doc(state.db, "mosque_platform_v7", docBase + "__c" + i)));
+                        }
+                        await Promise.all(dels);
+                    } catch (_) {}
+                },
+                save: async function(key, dataUrl) {
+                    await MediaDB.putLocal(key, dataUrl);
+                    var cloudRes = await MediaDB.uploadToCloud(key, dataUrl);
+                    MediaDB.lastCloudSync = cloudRes;
+                    if (cloudRes && cloudRes.ok && cloudRes.ref) return cloudRes.ref;
+                    return "idb:" + key;
+                },
+                get: async function(ref) {
+                    if (!ref || typeof ref !== "string") return "";
+                    if (!ref.startsWith("idb:")) return MediaDB.normalizeUrl(ref);
+                    var key = ref.slice(4);
+                    var local = await MediaDB.getLocal(key);
+                    if (local) return local;
+                    return await MediaDB.fetchFromCloud(key);
+                },
+                _prefetchedKeys: {},
+                prefetchLessonsAudio: function(lessonsList) {
+                    if (!Array.isArray(lessonsList) || !lessonsList.length) return;
+                    var targets = lessonsList.filter(function(l) {
+                        return l && typeof l.audioRef === "string" && l.audioRef.startsWith("idb:") && !MediaDB._prefetchedKeys[l.audioRef];
+                    }).slice(0, 3);
+                    if (!targets.length) return;
+                    targets.forEach(function(l) { MediaDB._prefetchedKeys[l.audioRef] = true; });
+                    setTimeout(async function() {
+                        for (var i = 0; i < targets.length; i++) {
+                            try { await MediaDB.get(targets[i].audioRef); } catch (_) {}
+                        }
+                    }, 600);
+                },
+                syncAllLocalLessonMediaToCloud: async function() {
+                    if (MediaDB._legacySyncStarted) return 0;
+                    if (typeof state === "undefined" || !state.session || state.session.role !== "admin") return 0;
+                    await MediaDB.ensureInit();
+                    var ready = await MediaDB.waitForCloud(6000);
+                    if (!ready) return 0;
+                    MediaDB._legacySyncStarted = true;
+                    var uploadedCount = 0;
+                    try {
+                        var lessons = (state.data && state.data.lessons) || [];
+                        var fields = ["audioRef", "imageRef", "matnPdfRef", "pdfRef"];
+                        var updatedLessons = [];
+                        for (var i = 0; i < lessons.length; i++) {
+                            var l = lessons[i];
+                            if (!l) continue;
+                            var lessonChanged = false;
+                            for (var f = 0; f < fields.length; f++) {
+                                var ref = l[fields[f]];
+                                if (typeof ref !== "string" || !ref.startsWith("idb:")) continue;
+                                var key = ref.slice(4);
+                                var local = await MediaDB.getLocal(key);
+                                if (!local) continue;
+                                var existsCloud = await MediaDB.hasInCloud(key);
+                                if (!existsCloud) {
+                                    var res = await MediaDB.uploadToCloud(key, local);
+                                    if (res && res.ok) {
+                                        uploadedCount++;
+                                        if (res.ref && res.ref !== ref) {
+                                            l[fields[f]] = res.ref;
+                                            lessonChanged = true;
+                                        }
+                                    }
+                                }
+                            }
+                            if (lessonChanged) updatedLessons.push(l);
+                        }
+                        if (updatedLessons.length && typeof queueCloudOps === "function") {
+                            queueCloudOps(updatedLessons.map(function(ul) {
+                                return { kind: "school-content", map: "lessons", target: ul.id, record: ul };
+                            }));
+                        }
+                        if (uploadedCount > 0 && typeof notify === "function") {
+                            notify("☁️ تمت مزامنة (" + uploadedCount + ") مرفقاً صوتياً/تعليمياً للسحابة ليظهر للطلاب ✓", "success");
+                        }
+                    } catch (_) {}
+                    return uploadedCount;
                 }
             };
 
@@ -2292,6 +2635,58 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     return buildAutoLessonSummary(lesson, lesson.book, lesson.weekNumber || 1, wDay);
                 }
                 return custom;
+            }
+
+            var BUILTIN_LESSON_AUDIO_MAP = {
+                "usul_thalatha_1":  { src: "./audio/usul_01.mp3", duration: "01:30" },
+                "usul_thalatha_2":  { src: "./audio/usul_02.mp3", duration: "02:16" },
+                "usul_thalatha_3":  { src: "./audio/usul_03.mp3", duration: "01:04" },
+                "usul_thalatha_4":  { src: "./audio/usul_04.mp3", duration: "02:33" },
+                "usul_thalatha_5":  { src: "./audio/usul_05.mp3", duration: "01:06" },
+                "usul_thalatha_6":  { src: "./audio/usul_06.mp3", duration: "02:39" },
+                "usul_thalatha_7":  { src: "./audio/usul_07.mp3", duration: "00:41" },
+                "usul_thalatha_8":  { src: "./audio/usul_08.mp3", duration: "03:04" },
+                "usul_thalatha_9":  { src: "./audio/usul_09.mp3", duration: "01:55" },
+                "usul_thalatha_10": { src: "./audio/usul_10.mp3", duration: "02:14" },
+                "usul_thalatha_11": { src: "./audio/usul_11.mp3", duration: "00:42" },
+                "usul_thalatha_12": { src: "./audio/usul_12.mp3", duration: "01:10" },
+                "usul_thalatha_13": { src: "./audio/usul_13.mp3", duration: "01:56" },
+                "usul_thalatha_14": { src: "./audio/usul_14.mp3", duration: "00:46" },
+                "usul_thalatha_15": { src: "./audio/usul_15.mp3", duration: "03:31" },
+                "usul_thalatha_16": { src: "./audio/usul_16.mp3", duration: "01:22" }
+            };
+
+            function getBuiltinLessonAudioEntry(lesson) {
+                if (!lesson || lesson.isWednesdayReview) return null;
+                var key = lesson.embeddedSharhKey || "";
+                if (!key && lesson.book === "الأصول الثلاثة وأدلتها" && Number(lesson.dayNumber) >= 1 && Number(lesson.dayNumber) <= 16) {
+                    key = "usul_thalatha_" + Number(lesson.dayNumber);
+                }
+                if (!key && typeof lesson.id === "string") {
+                    var m = /^lesson_usul_thalatha_d(\d+)$/.exec(lesson.id);
+                    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 16) key = "usul_thalatha_" + Number(m[1]);
+                }
+                return (key && BUILTIN_LESSON_AUDIO_MAP[key]) ? BUILTIN_LESSON_AUDIO_MAP[key] : null;
+            }
+
+            function getLessonEffectiveAudioRef(lesson) {
+                if (!lesson || lesson.audioDisabled) return "";
+                var raw = String(lesson.audioRef || "").trim();
+                var builtin = getBuiltinLessonAudioEntry(lesson);
+                if (raw) {
+                    if (!builtin || lesson.customAudioOverride || (!raw.startsWith("idb:") && raw !== builtin.src)) {
+                        return raw;
+                    }
+                    return builtin.src;
+                }
+                return builtin ? builtin.src : "";
+            }
+
+            function isUsingBuiltinAudio(lesson) {
+                if (!lesson || lesson.audioDisabled) return false;
+                var builtin = getBuiltinLessonAudioEntry(lesson);
+                if (!builtin) return false;
+                return getLessonEffectiveAudioRef(lesson) === builtin.src;
             }
 
             var MUTOON_LIBRARY = [
@@ -2953,7 +3348,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         embeddedSharhKey: (mutoonEntry && mutoonEntry.id === "usul_thalatha") ? ("usul_thalatha_" + (i + 1)) : "",
                         pdfStartPage: s ? (s.pdfStart || (i + 1)) : (i + 1),
                         pdfEndPage: s ? (s.pdfEnd || (i + 1)) : (i + 1),
-                        audioRef: "",
+                        audioRef: (mutoonEntry && mutoonEntry.id === "usul_thalatha" && BUILTIN_LESSON_AUDIO_MAP["usul_thalatha_" + (i + 1)]) ? BUILTIN_LESSON_AUDIO_MAP["usul_thalatha_" + (i + 1)].src : "",
                         videoRef: "",
                         imageRef: "",
                         views: [],
@@ -3320,11 +3715,22 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (el) el.classList.add("hidden-view");
             }
 
+            function getDefaultExtension9PmYemen(nowMs) {
+                var now = Number.isFinite(nowMs) ? nowMs : Date.now();
+                var yemenToday = new Date(now + 10800000).toISOString().slice(0, 10);
+                var cand = yemenToday + "T21:00";
+                var candMs = Date.parse(cand + ":00+03:00");
+                if (Number.isFinite(candMs) && candMs > now) return cand;
+                var yemenTomorrow = new Date(now + 10800000 + 86400000).toISOString().slice(0, 10);
+                return yemenTomorrow + "T21:00";
+            }
+
             function deadlineExtensionIso(unit, input, nowMs, currentMs, previousMs) {
-                // After the original deadline expires, give a new window from save time.
-                // An earlier personal extension must not be added to that window.
-                var base = currentMs <= nowMs ? nowMs : Math.max(nowMs, previousMs || currentMs, currentMs);
-                var value = String(input || "").trim().replace(/[٠-٩۰-۹]/g, function(c){ return String(c.charCodeAt(0) & 15); });
+                // التمديد يُحسب دائماً من الوقت الحالي، أو بتاريخ ووقت محددين بعد الآن مباشرة
+                var base = Number.isFinite(nowMs) ? nowMs : Date.now();
+                var value = String(input || "").trim()
+                    .replace(/[٠-٩۰-۹]/g, function(c){ return String(c.charCodeAt(0) & 15); })
+                    .replace(/[،,]/g, ".");
                 if (unit === "date") {
                     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
                     var exact = Date.parse(value + ":00+03:00");
@@ -3333,22 +3739,40 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
                 if (unit !== "hours" && unit !== "days") return null;
                 var n = Number(value), limit = unit === "days" ? 30 : 720;
-                if (!/^\d+$/.test(value) || n < 1 || n > limit) return null;
-                return new Date(base + n * (unit === "days" ? 86400000 : 3600000)).toISOString();
+                if (!/^\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(n) || n <= 0 || n > limit) return null;
+                return new Date(base + Math.round(n * (unit === "days" ? 86400000 : 3600000))).toISOString();
             }
 
             function formatDeadlineYemen(iso) {
                 return new Intl.DateTimeFormat("ar-YE", {calendar:"gregory",timeZone:"Asia/Aden",dateStyle:"medium",timeStyle:"short"}).format(new Date(iso));
             }
 
+            function updateExtensionPreview() {
+                var prevEl = document.getElementById("extension-preview");
+                if (!prevEl) return;
+                var mode = document.getElementById("extension-mode").value;
+                var val = document.getElementById(mode === "date" ? "extension-date" : "extension-amount").value;
+                var iso = deadlineExtensionIso(mode, val, Date.now(), dialogExtensionBase, dialogExtensionPrevious);
+                if (iso) {
+                    prevEl.textContent = "⏰ سينتهي موعد التسليم للطالب في: " + formatDeadlineYemen(iso) + " (بتوقيت اليمن)";
+                    prevEl.classList.remove("hidden-view");
+                } else {
+                    prevEl.textContent = "";
+                    prevEl.classList.add("hidden-view");
+                }
+            }
+
             function refreshExtensionFields() {
                 var unit = document.getElementById("extension-mode").value, date = unit === "date";
                 var label = document.getElementById("extension-label");
-                label.textContent = date ? "التاريخ والوقت بتوقيت اليمن" : (unit === "days" ? "عدد الأيام (١ إلى ٣٠)" : "عدد الساعات (١ إلى ٧٢٠)");
+                label.textContent = date ? "التاريخ والوقت بتوقيت اليمن (بعد الوقت الحالي)" : (unit === "days" ? "عدد الأيام من الآن (١ إلى ٣٠)" : "عدد الساعات من الآن (١ إلى ٧٢٠)");
                 label.htmlFor = date ? "extension-date" : "extension-amount";
-                document.getElementById("extension-date").classList.toggle("hidden-view", !date);
+                var dateInp = document.getElementById("extension-date");
+                dateInp.classList.toggle("hidden-view", !date);
+                if (date && !dateInp.value) dateInp.value = getDefaultExtension9PmYemen(Date.now());
                 document.getElementById("extension-amount").classList.toggle("hidden-view", date);
                 document.getElementById("extension-error").textContent = "";
+                updateExtensionPreview();
             }
 
             var dialogResolver = null, dialogExtensionBase = null, dialogExtensionPrevious = null;
@@ -3361,10 +3785,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     dialogExtensionBase = typeof opts.extensionBase === "number" ? opts.extensionBase : null;
                     dialogExtensionPrevious = opts.extensionPrevious || null;
                     document.getElementById("dialog-extension").classList.toggle("hidden-view", dialogExtensionBase === null);
+                    var rmExtBtn = document.getElementById("btn-dialog-remove-extension");
+                    if (rmExtBtn) {
+                        rmExtBtn.classList.toggle("hidden-view", !(dialogExtensionBase !== null && Number.isFinite(dialogExtensionPrevious) && dialogExtensionPrevious > 0));
+                    }
                     if (dialogExtensionBase !== null) {
                         document.getElementById("extension-mode").value = "hours";
-                        document.getElementById("extension-amount").value = "1";
-                        document.getElementById("extension-date").value = "";
+                        document.getElementById("extension-amount").value = "2";
+                        document.getElementById("extension-date").value = getDefaultExtension9PmYemen(Date.now());
                         refreshExtensionFields();
                     }
                     if (opts.input) {
@@ -3384,10 +3812,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function resolveDialog(ok) {
                 if (!dialogResolver) return;
                 if (dialogExtensionBase !== null) {
+                    if (ok === "cancel-extension") {
+                        var finishCancelExt = dialogResolver;
+                        dialogResolver = null;
+                        dialogExtensionBase = null;
+                        dialogExtensionPrevious = null;
+                        closeModal("modal-dialog-box");
+                        finishCancelExt({ mode: "cancel" });
+                        return;
+                    }
                     var mode = document.getElementById("extension-mode").value;
                     var value = document.getElementById(mode === "date" ? "extension-date" : "extension-amount").value;
                     if (ok && !deadlineExtensionIso(mode,value,Date.now(),dialogExtensionBase,dialogExtensionPrevious)) {
-                        document.getElementById("extension-error").textContent = mode === "date" ? "اختر تاريخًا ووقتًا بعد الآن وبعد نهاية المهلة الحالية." : "اكتب مدة صحيحة ضمن الحد الظاهر.";
+                        document.getElementById("extension-error").textContent = mode === "date" ? "اختر تاريخًا ووقتًا بعد الوقت الحالي." : "اكتب مدة صحيحة أكبر من صفر ضمن الحد الظاهر.";
                         return;
                     }
                     var finishExtension = dialogResolver;
@@ -3867,7 +4304,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if (st.homeworkResults && Object.prototype.hasOwnProperty.call(st.homeworkResults,op.target)) return;
                     st.excusedDeadlines = st.excusedDeadlines || {};
                     var current = st.excusedDeadlines[op.target] || null;
-                    if (Object.prototype.hasOwnProperty.call(op, "previous")) {
+                    if (op.at === null) {
+                        if (!Object.prototype.hasOwnProperty.call(op, "previous") || current === op.previous || current === null) {
+                            delete st.excusedDeadlines[op.target];
+                        }
+                    } else if (Object.prototype.hasOwnProperty.call(op, "previous")) {
                         if (current === op.previous || current === op.at) st.excusedDeadlines[op.target] = op.at;
                     } else {
                         st.excusedDeadlines[op.target] = laterIso(current, op.at);
@@ -3962,11 +4403,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
                 if (op.kind === "school-record") return schoolRecordOpValid(op,schoolStudentMaps);
                 if (op.kind === "deadline") {
-                    return validPart(op.target) && typeof op.at === "string" && Number.isFinite(Date.parse(op.at)) &&
-                        !!(base.lessons || []).find(function(l){return l.id === op.target && l.published;}) &&
+                    var validAt = op.at === null || (typeof op.at === "string" && Number.isFinite(Date.parse(op.at)));
+                    return validPart(op.target) && validAt &&
+                        (op.at === null || !!(base.lessons || []).find(function(l){return l.id === op.target && l.published;})) &&
                         (!Object.prototype.hasOwnProperty.call(op, "previous") ||
                             ((st.excusedDeadlines || {})[op.target] || null) === op.previous ||
-                            (st.excusedDeadlines || {})[op.target] === op.at) &&
+                            ((st.excusedDeadlines || {})[op.target] || null) === op.at) &&
                         !(st.homeworkResults && Object.prototype.hasOwnProperty.call(st.homeworkResults,op.target));
                 }
                 if (["activity", "complete", "result"].includes(op.kind)) {
@@ -4169,6 +4611,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var db = fsMod.getFirestore(app);
                     var auth = authMod.getAuth(app);
 
+                    state.fbApp = app;
                     state.db = db;
                     state.auth = auth;
                     state.fbFS = fsMod;
@@ -4205,6 +4648,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         }
                         if (readOutbox().length) flushCloudOutbox();
                         else setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                        if (state.session && state.session.role === "admin" && !MediaDB._legacySyncStarted) {
+                            setTimeout(function() { MediaDB.syncAllLocalLessonMediaToCloud(); }, 1500);
+                        }
                     }, function() {
                         setCloudStatusPill("تعذر قراءة السحابة • تحقق من الاتصال والصلاحيات", "error");
                     });
@@ -4740,6 +5186,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     adMobNav.classList.remove("hidden-view");
                     try { renderAdminDashboard(); } catch (errAdDash) { console.error("Admin dash render err:", errAdDash); }
                     try { switchAdminTab(state.adminTab || "overview"); } catch (errAdTab) { console.error("Admin tab render err:", errAdTab); }
+                    if (!MediaDB._legacySyncStarted) {
+                        setTimeout(function() { MediaDB.syncAllLocalLessonMediaToCloud(); }, 1000);
+                    }
                 } else {
                     var stKey = state.session.key || emailToKey(state.session.email);
                     var stEntry = state.data.students && state.data.students[stKey];
@@ -5196,21 +5645,31 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var explicitDue = Date.parse(lesson.homeworkDueAt || "");
                 var deadlineMs = Number.isFinite(explicitDue) ? explicitDue : baseMs + (days * 24 * 60 * 60 * 1000);
 
+                var hasPersonalExtension = false;
                 if (studentRec && studentRec.excusedDeadlines && studentRec.excusedDeadlines[lesson.id]) {
                     var exMs = Date.parse(studentRec.excusedDeadlines[lesson.id]);
-                    if (!isNaN(exMs) && exMs > deadlineMs) deadlineMs = exMs;
+                    if (!isNaN(exMs)) {
+                        deadlineMs = exMs;
+                        hasPersonalExtension = true;
+                    }
                 }
 
                 var nowMs = Date.now();
                 var remainingMs = deadlineMs - nowMs;
                 var expired = remainingMs <= 0;
+                var isUpcoming = baseMs > nowMs && !hasPersonalExtension;
+                var deadlineFormatted = "";
+                try { deadlineFormatted = formatDeadlineYemen(new Date(deadlineMs).toISOString()); } catch (_) { deadlineFormatted = ""; }
                 var label = "";
-                if (baseMs > nowMs) {
+                if (isUpcoming) {
                     label = "يفتح الواجب " + msScheduleLabel(baseIso) + (Number.isFinite(explicitDue)?"":" • المهلة " + days + " يوم بعد الإرسال");
                 } else if (expired) {
-                    var overHrs = Math.max(1, Math.floor(Math.abs(remainingMs) / 3600000));
+                    var overMins = Math.max(1, Math.floor(Math.abs(remainingMs) / 60000));
+                    var overHrs = Math.floor(overMins / 60);
                     var overDays = Math.floor(overHrs / 24);
-                    label = overDays >= 1 ? ("انتهت مهلة الواجب منذ " + overDays + " يوم") : ("انتهت مهلة الواجب منذ " + overHrs + " ساعة");
+                    if (overDays >= 1) label = "انتهت المهلة منذ " + overDays + " يوم";
+                    else if (overHrs >= 1) label = "انتهت المهلة منذ " + overHrs + " ساعة";
+                    else label = "انتهت المهلة منذ " + overMins + " دقيقة";
                 } else {
                     var mins = Math.ceil(remainingMs / 60000);
                     var remDays = Math.floor(mins / 1440);
@@ -5220,9 +5679,20 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if (remDays) parts.push(remDays + " يوم");
                     if (remHrs) parts.push(remHrs + " ساعة");
                     if (remMins && !remDays) parts.push(remMins + " دقيقة");
-                    label = "متبقي لحل الواجب: " + parts.join(" و");
+                    if (!parts.length) parts.push("أقل من دقيقة");
+                    label = "متبقي للتسليم: " + parts.join(" و");
                 }
-                return { hasDeadline: true, expired: expired, deadlineMs: deadlineMs, remainingMs: remainingMs, days: days, statusLabel: label };
+                return {
+                    hasDeadline: true,
+                    expired: expired,
+                    isUpcoming: isUpcoming,
+                    deadlineMs: deadlineMs,
+                    remainingMs: remainingMs,
+                    days: days,
+                    statusLabel: label,
+                    deadlineFormatted: deadlineFormatted,
+                    hasPersonalExtension: hasPersonalExtension
+                };
             }
 
             function isHomeworkClosedWithoutResult(lesson, studentRec) {
@@ -5258,16 +5728,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
             function isLessonUnlockedForStudent(lesson, sortedBookLessons, studentRec) {
+                if (studentRec && lesson && lesson.published && studentRec.excusedDeadlines && studentRec.excusedDeadlines[lesson.id]) {
+                    var exMsU = Date.parse(studentRec.excusedDeadlines[lesson.id]);
+                    if (Number.isFinite(exMsU) && exMsU > Date.now()) return true;
+                }
                 return mosqueStudentCanSeeBook(lesson.book,studentRec) && isLessonVisibleToStudentToday(lesson);
             }
 
             function isHomeworkUnlockedForStudent(lesson, studentRec, sortedVisibleOpt) {
                 if (!lesson || !mosqueStudentCanUseBook(lesson.book,studentRec) || mosqueNoRegularHomework(lesson) || !mosqueEligibleAssessment(studentRec,lesson.book,lesson,(studentRec.homeworkResults||{})[lesson.id])) return false;
-                if (!isLessonVisibleToStudentToday(lesson) || Date.parse(msHomeworkStart(lesson)) > Date.now()) return false;
+                var personalDue = Date.parse((studentRec.excusedDeadlines || {})[lesson.id] || "");
+                var hasActivePersonalExt = Number.isFinite(personalDue) && personalDue > Date.now();
+                if (!hasActivePersonalExt && (!isLessonVisibleToStudentToday(lesson) || Date.parse(msHomeworkStart(lesson)) > Date.now())) return false;
                 if (!studentRec.completedLessons || !studentRec.completedLessons[lesson.id]) return false;
                 if (mosqueCourseForBook(lesson.book)) return true;
-                var personalDue = Date.parse((studentRec.excusedDeadlines || {})[lesson.id] || "");
-                if (Number.isFinite(personalDue) && personalDue > Date.now()) return true;
+                if (hasActivePersonalExt) return true;
                 var visibleList = Array.isArray(sortedVisibleOpt)
                     ? sortedVisibleOpt
                     : getBookLessonsSorted(lesson.book, true).filter(isLessonVisibleToStudentToday);
@@ -5435,10 +5910,17 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if(k!=="json"){mv5ExamFields("opens").value=mv5ExamExpectedOpen(mv5ExamTarget().book,mv5ExamTarget().week);mv5ExamHint();}
                     });
                 });
-                mv5ExamFields("presets").addEventListener("click",function(){
+                mv5ExamFields("presets").addEventListener("click",async function(){
                     var candidate=mv5UsulPreset(mv5ExamTarget());
                     if(!candidate)return;
-                    if(mv5ExamFields("json").value.trim() && !window.confirm("استبدال محتوى المعاينة فقط بالأسئلة الجاهزة؟ لن تتغير المسودة المحفوظة."))return;
+                    if(mv5ExamFields("json").value.trim()){
+                        var repPreset = await showDialog({
+                            title: "استبدال محتوى المعاينة",
+                            message: "استبدال محتوى المعاينة فقط بالأسئلة الجاهزة؟ لن تتغير المسودة المحفوظة.",
+                            confirmText: "نعم، استبدال"
+                        });
+                        if(!repPreset)return;
+                    }
                     mv5ExamFields("json").value=JSON.stringify(candidate,null,2);mv5PreviewExam();
                 });
                 mv5ExamFields("preview-btn").addEventListener("click",mv5PreviewExam);
@@ -5698,6 +6180,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     notify("⛔ لا يمكنك الرجوع للدرس أو الملخص أو مغادرة صفحة الواجب إلا بعد إتمام الأسئلة وتسليم الواجب كاملاً!", "error");
                     return;
                 }
+                if (tabName !== "lessons") {
+                    var rAudTab = document.getElementById("reader-audio-player");
+                    if (rAudTab) { try { rAudTab.pause(); } catch (_) {} }
+                }
                 state.studentTab = tabName;
                 document.querySelectorAll(".st-tab-btn").forEach(function(btn) {
                     if (btn.getAttribute("data-st-tab") === tabName) {
@@ -5763,7 +6249,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function renderStudentBookTabs() {
                 var container = document.getElementById("student-book-tabs");
                 if (!container) return;
-                var mode=state.selectedBook ? mosqueMode(state.selectedBook) : (state.studentLessonMode||"daily");
+                var mode=(state.selectedBook && state.data.books.includes(state.selectedBook)) ? mosqueMode(state.selectedBook) : (state.studentLessonMode||"daily");
                 state.studentLessonMode=mode; mosqueLessonModes("student",mode);
                 var visibleBooks=mosqueVisibleStudentBooks(mode);
                 if (!visibleBooks.length) {
@@ -5886,25 +6372,34 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 var greetEl = document.getElementById("student-hero-greeting");
                 if (greetEl) greetEl.textContent = "👋 أهلاً بك يا " + (st.name || "طالب العلم") + " • " + mosqueBookTitle(state.selectedBook || "");
-                document.getElementById("student-quick-progress-text").textContent = pct > 0
-                    ? ("📈 التقدم في الكتاب: " + pct + "% (" + summary.doneItems + "/" + summary.totalAssessments + " مهمة)")
-                    : ("📈 التقدم في الكتاب: 0% (" + summary.doneItems + "/" + summary.totalAssessments + " مهمة)");
-                document.getElementById("student-quick-score-text").textContent = "⭐ درجاتي: " + formatScoreNum(summary.totalEarned) + " / " + formatScoreNum(summary.totalMaxFull);
+                document.getElementById("student-quick-progress-text").innerHTML =
+                    '📈 التقدم في الكتاب: <bdi dir="ltr" class="inline-block">' + pct + '%</bdi> (<bdi dir="ltr" class="inline-block">' + summary.doneItems + ' / ' + summary.totalAssessments + '</bdi> مهمة)';
+                document.getElementById("student-quick-score-text").innerHTML =
+                    '⭐ درجاتي: <bdi dir="ltr" class="inline-block">' + formatScoreNum(summary.totalEarned) + ' / ' + formatScoreNum(summary.totalMaxFull) + '</bdi>';
                 document.getElementById("student-progress-bar-fill").style.width = Math.min(100, pct) + "%";
 
-                var readyHws = bookLessons.filter(function(l) {
-                    return !st.homeworkResults[l.id] && !mosqueNoRegularHomework(l) && isHomeworkUnlockedForStudent(l, st, bookLessons) && !isHomeworkClosedWithoutResult(l, st);
+                var unsolvedOpenHws = bookLessons.filter(function(l) {
+                    return !st.homeworkResults[l.id] && !mosqueNoRegularHomework(l) && !isHomeworkClosedWithoutResult(l, st) && !(Date.parse(msHomeworkStart(l)) > Date.now());
+                });
+                var readyHws = unsolvedOpenHws.filter(function(l) {
+                    return isHomeworkUnlockedForStudent(l, st, bookLessons);
                 });
                 var readyExams = bookExams.filter(function(e) {
                     return !st.examResults[e.id] && isExamUnlockedForStudent(e, bookLessons, st);
                 });
 
+                var badgeHwCount = unsolvedOpenHws.length;
                 ["st-nav-hw-badge", "st-mob-hw-badge"].forEach(function(id) {
                     var el = document.getElementById(id);
                     if (!el) return;
-                    el.textContent = readyHws.length;
-                    el.classList.toggle("hidden-view", readyHws.length === 0);
+                    el.textContent = badgeHwCount;
+                    el.classList.toggle("hidden-view", badgeHwCount === 0);
                 });
+                var unsolvedBtn = document.getElementById("student-quick-unsolved-btn");
+                if (unsolvedBtn) {
+                    unsolvedBtn.textContent = "📝 واجبات لم تُحل: " + badgeHwCount + " ←";
+                    unsolvedBtn.classList.toggle("hidden-view", badgeHwCount === 0);
+                }
                 ["st-nav-ex-badge", "st-mob-ex-badge"].forEach(function(id) {
                     var el = document.getElementById(id);
                     if (!el) return;
@@ -5929,13 +6424,17 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     hintEl.textContent = "«" + nextExam.title + "»" + (exSchedNow.countdown ? " — " + exSchedNow.countdown : " — جاهز للدخول الآن.");
                     if (ctaWrap) ctaWrap.innerHTML = '<button type="button" data-start-exam="' + esc(nextExam.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-2xl bg-[#D97706] hover:bg-amber-600 text-white font-black text-sm sm:text-base shadow-lg cursor-pointer">🎯 ادخل الاختبار الآن ←</button>';
                 } else if (nextHw) {
-                    if (heroTitle) heroTitle.textContent = "📝 لديك واجب جاهز للحل!";
-                    hintEl.textContent = "واجب «" + nextHw.title + "» بانتظار إجاباتك.";
+                    if (heroTitle) heroTitle.textContent = "📝 لديك " + (badgeHwCount > 1 ? (badgeHwCount + " واجبات غير محلولة!") : "واجب جاهز للحل!");
+                    hintEl.textContent = "واجب «" + nextHw.title + "» جاهز الآن بانتظار إجاباتك.";
                     if (ctaWrap) ctaWrap.innerHTML = '<button type="button" data-start-hw="' + esc(nextHw.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-2xl bg-[#D97706] hover:bg-amber-600 text-white font-black text-sm sm:text-base shadow-lg cursor-pointer">📝 ابدأ حل الواجب الآن ←</button>';
                 } else if (nextLesson) {
-                    if (heroTitle) heroTitle.textContent = "📖 درس اليوم جاهز للمراجعة!";
-                    hintEl.textContent = "افتح «" + nextLesson.title + "» واقرأ المتن والشرح، ثم اضغط إتمام الدرس.";
+                    if (heroTitle) heroTitle.textContent = badgeHwCount > 0 ? ("📖 لديك " + badgeHwCount + " واجبات بانتظار إتمام الدرس!") : "📖 درس اليوم جاهز للمراجعة!";
+                    hintEl.textContent = "افتح «" + nextLesson.title + "» واقرأ المتن والشرح، ثم اضغط إتمام الدرس لحل الواجب.";
                     if (ctaWrap) ctaWrap.innerHTML = '<button type="button" data-open-reader="' + esc(nextLesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-2xl bg-white hover:bg-amber-50 text-[#064E3B] font-black text-sm sm:text-base shadow-lg cursor-pointer">📖 افتح درس اليوم ←</button>';
+                } else if (badgeHwCount > 0) {
+                    if (heroTitle) heroTitle.textContent = "📝 لديك " + badgeHwCount + " واجبات لم تُحل بعد!";
+                    hintEl.textContent = "افتح قائمة الواجبات للاطلاع على جميع الواجبات المتبقية وحلّها بالترتيب.";
+                    if (ctaWrap) ctaWrap.innerHTML = '<button type="button" data-quick-nav-tab="homework" data-st-hw-jump="unsolved" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-2xl bg-[#D97706] hover:bg-amber-600 text-white font-black text-sm sm:text-base shadow-lg cursor-pointer">📝 عرض جميع الواجبات المتبقية ←</button>';
                 } else {
                     if (heroTitle) heroTitle.textContent = "✅ ما شاء الله! أتممت جميع مهام اليوم";
                     hintEl.textContent = "أحسنت! يمكنك مراجعة درجاتك وتقاريرك أو التحضير للدروس القادمة.";
@@ -6063,7 +6562,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             done: !!hwDone
                         });
                     }
-                    if (lesson.audioRef) {
+                    if (getLessonEffectiveAudioRef(lesson)) {
                         lessonItems.push({
                             key: "audio",
                             label: "الصوت",
@@ -6160,6 +6659,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     state.pendingScrollToTodayStudent = false;
                     scrollToTodayLessonCard(grid);
                 }
+                var unlockedWithAudio = lessons.filter(function(l) {
+                    var ref = getLessonEffectiveAudioRef(l);
+                    return isLessonUnlockedForStudent(l, allBookLessons, st) && ref && ref.startsWith("idb:");
+                });
+                unlockedWithAudio.sort(function(a, b) { return (isTodayLessonObj(b) ? 1 : 0) - (isTodayLessonObj(a) ? 1 : 0); });
+                MediaDB.prefetchLessonsAudio(unlockedWithAudio);
             }
 
             function setReaderSectionMode(mode) {
@@ -6443,6 +6948,24 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     notify("🔒 هذا الدرس مقفل حتى يحين موعده (" + formatLessonUnlockAt9Pm(lesson) + ").", "error");
                     return;
                 }
+                if (state.session && state.session.role === "student" && state.studentTab !== "lessons") {
+                    state.studentTab = "lessons";
+                    document.querySelectorAll(".st-tab-btn").forEach(function(btn) {
+                        var active = btn.getAttribute("data-st-tab") === "lessons";
+                        btn.className = active
+                            ? "st-tab-btn btn-tap py-3.5 px-3 rounded-xl font-extrabold text-sm sm:text-base bg-[#064E3B] text-white cursor-pointer flex items-center justify-center gap-2 shadow-sm relative"
+                            : "st-tab-btn btn-tap py-3.5 px-3 rounded-xl font-extrabold text-sm sm:text-base text-slate-700 hover:bg-emerald-50 cursor-pointer flex items-center justify-center gap-2 relative";
+                    });
+                    document.querySelectorAll(".st-tab-btn-mob").forEach(function(btn) {
+                        var active = btn.getAttribute("data-st-tab") === "lessons";
+                        btn.className = active
+                            ? "st-tab-btn-mob btn-tap py-2 px-1 rounded-xl font-extrabold text-[11px] bg-[#064E3B] text-white flex flex-col items-center justify-center gap-0.5 cursor-pointer relative"
+                            : "st-tab-btn-mob btn-tap py-2 px-1 rounded-xl font-extrabold text-[11px] text-slate-600 flex flex-col items-center justify-center gap-0.5 cursor-pointer relative";
+                    });
+                    document.querySelectorAll(".st-panel").forEach(function(p) { p.classList.add("hidden-view"); });
+                    var lessonsPanel = document.getElementById("st-panel-lessons");
+                    if (lessonsPanel) lessonsPanel.classList.remove("hidden-view");
+                }
                 state.activeLessonId = lessonId;
 
                 var st = getStudentRecord();
@@ -6540,20 +7063,110 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 var audioBlock = document.getElementById("reader-audio-block");
                 var audioPlayer = document.getElementById("reader-audio-player");
-                if (lesson.audioRef) {
-                    var aSrc = await MediaDB.get(lesson.audioRef);
-                    if (aSrc) {
-                        hasSharh = true;
-                        audioPlayer.src = aSrc;
+                var audioStatusWrap = document.getElementById("reader-audio-status-wrap");
+                var audioStatus = document.getElementById("reader-audio-status");
+                var audioRetryBtn = document.getElementById("btn-reader-audio-retry");
+                var loopBtn = document.getElementById("btn-reader-audio-loop");
+                var speedBtn = document.getElementById("btn-reader-audio-speed");
+                if (audioPlayer) {
+                    try { audioPlayer.pause(); } catch (_) {}
+                    audioPlayer.removeAttribute("src");
+                    audioPlayer.loop = false;
+                    audioPlayer.playbackRate = 1;
+                }
+                if (loopBtn) {
+                    loopBtn.classList.remove("bg-[#064E3B]", "text-white", "border-[#064E3B]");
+                    loopBtn.classList.add("bg-white", "text-[#064E3B]", "border-emerald-300");
+                    loopBtn.textContent = "🔁 تكرار";
+                }
+                if (speedBtn) speedBtn.innerHTML = '<bdi dir="ltr">1x</bdi>';
+
+                // عرض شاشة الدرس فوراً قبل انتظار تنزيل الصوت/الوسائط من السحابة
+                document.getElementById("reader-sharh-empty").classList.toggle("hidden-view", hasSharh || !!(lesson.videoRef || lesson.imageRef));
+                setReaderSectionMode(hasMatn ? "matn" : "sharh");
+                var completeButton = document.getElementById("btn-complete-lesson-go-hw");
+                if (completeButton) completeButton.textContent = mosqueNoRegularHomework(lesson) ? "أتممت الدرس ✓" : "أتممت الدرس المقرر ← الانتقال للواجب";
+
+                document.getElementById("student-lessons-list-view").classList.add("hidden-view");
+                document.getElementById("student-lesson-reader-view").classList.remove("hidden-view");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+
+                async function loadReaderAudioNow() {
+                    var effectiveAudioRef = getLessonEffectiveAudioRef(lesson);
+                    var builtinAudio = getBuiltinLessonAudioEntry(lesson);
+                    if (!effectiveAudioRef) {
+                        audioBlock.classList.add("hidden-view");
+                        if (audioStatusWrap) audioStatusWrap.classList.add("hidden-view");
+                        return;
+                    }
+                    audioBlock.classList.remove("hidden-view");
+                    if (audioRetryBtn) audioRetryBtn.classList.add("hidden-view");
+
+                    // المسار الفوري للملفات المدمجة والروابط المباشرة (بلا انتظار السحابة)
+                    if (!effectiveAudioRef.startsWith("idb:")) {
+                        var directPlayable = MediaDB.toPlayableUrl(effectiveAudioRef, "reader_audio");
+                        audioPlayer.onerror = function() {
+                            if (state.activeLessonId !== lessonId) return;
+                            if (audioStatusWrap) audioStatusWrap.classList.remove("hidden-view");
+                            if (audioRetryBtn) {
+                                audioRetryBtn.classList.remove("hidden-view");
+                                audioRetryBtn.onclick = function() { loadReaderAudioNow(); };
+                            }
+                            if (audioStatus) {
+                                audioStatus.textContent = effectiveAudioRef.indexOf("./audio/") === 0
+                                    ? "⚠️ تعذر تشغيل ملف الصوت المدمج — تأكد من رفع مجلد audio بجانب index.html على GitHub أو اضغط إعادة المحاولة."
+                                    : "⚠️ تعذر تشغيل رابط الصوت حالياً — تحقق من الإنترنت ثم اضغط إعادة المحاولة.";
+                            }
+                        };
+                        audioPlayer.onloadedmetadata = function() {
+                            if (audioStatusWrap) audioStatusWrap.classList.add("hidden-view");
+                        };
                         audioPlayer.onplay = function() { trackStudentLessonActivity(lessonId, "playedAudio"); };
-                        audioBlock.classList.remove("hidden-view");
-                    } else audioBlock.classList.add("hidden-view");
-                } else audioBlock.classList.add("hidden-view");
+                        audioPlayer.src = directPlayable;
+                        try { audioPlayer.load(); } catch (_) {}
+                        audioPlayer.classList.remove("hidden-view");
+                        if (audioStatusWrap) audioStatusWrap.classList.add("hidden-view");
+                        return;
+                    }
+
+                    if (audioStatusWrap) audioStatusWrap.classList.remove("hidden-view");
+                    if (audioStatus) audioStatus.textContent = "⏳ جاري تحميل التسجيل الصوتي من السحابة...";
+                    audioPlayer.classList.add("hidden-view");
+                    var aSrc = await MediaDB.get(effectiveAudioRef);
+                    if (state.activeLessonId !== lessonId) return;
+                    if (!aSrc && builtinAudio && builtinAudio.src) {
+                        aSrc = builtinAudio.src;
+                    }
+                    if (aSrc) {
+                        var playable = MediaDB.toPlayableUrl(aSrc, "reader_audio");
+                        audioPlayer.onerror = null;
+                        audioPlayer.src = playable;
+                        try { audioPlayer.load(); } catch (_) {}
+                        audioPlayer.classList.remove("hidden-view");
+                        if (audioStatusWrap) audioStatusWrap.classList.add("hidden-view");
+                        audioPlayer.onplay = function() { trackStudentLessonActivity(lessonId, "playedAudio"); };
+                    } else {
+                        audioPlayer.classList.add("hidden-view");
+                        if (audioStatusWrap) audioStatusWrap.classList.remove("hidden-view");
+                        if (audioRetryBtn) {
+                            audioRetryBtn.classList.remove("hidden-view");
+                            audioRetryBtn.onclick = function() { loadReaderAudioNow(); };
+                        }
+                        if (audioStatus) {
+                            var reasonTxt = MediaDB.lastCloudError === "not_found"
+                                ? "⚠️ هذا الصوت لم يُرفع من جهاز المشرف إلى السحابة بعد — اطلب من المشرف فتح تعديل الدرس والضغط على «مزامنة الصوت للطلاب»."
+                                : ("⚠️ تعذر تحميل الصوت حالياً" + (MediaDB.lastCloudError ? " (" + MediaDB.lastCloudError + ")" : "") + " — اضغط إعادة المحاولة.");
+                            audioStatus.textContent = reasonTxt;
+                        }
+                    }
+                }
+                loadReaderAudioNow();
 
                 var videoBlock = document.getElementById("reader-video-block");
                 var videoWrap = document.getElementById("reader-video-wrapper");
                 if (lesson.videoRef) {
                     var vSrc = await MediaDB.get(lesson.videoRef);
+                    if (state.activeLessonId !== lessonId) return;
                     if (vSrc) {
                         hasSharh = true;
                         if (vSrc.indexOf("youtube.com") !== -1 || vSrc.indexOf("youtu.be") !== -1) {
@@ -6561,7 +7174,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             videoWrap.innerHTML = '<iframe class="w-full aspect-video" src="https://www.youtube.com/embed/' + esc(vidId) + '" allowfullscreen></iframe>';
                             trackStudentLessonActivity(lessonId, "playedVideo");
                         } else {
-                            videoWrap.innerHTML = '<video id="reader-native-video" controls class="w-full max-h-[440px]" src="' + esc(vSrc) + '"></video>';
+                            videoWrap.innerHTML = '<video id="reader-native-video" controls class="w-full max-h-[440px]" src="' + esc(MediaDB.toPlayableUrl(vSrc, "reader_video")) + '"></video>';
                             var nv = document.getElementById("reader-native-video");
                             if (nv) nv.onplay = function() { trackStudentLessonActivity(lessonId, "playedVideo"); };
                         }
@@ -6572,51 +7185,103 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var imgBlock = document.getElementById("reader-image-block");
                 if (lesson.imageRef) {
                     var iSrc = await MediaDB.get(lesson.imageRef);
+                    if (state.activeLessonId !== lessonId) return;
                     if (iSrc) {
                         hasSharh = true;
-                        document.getElementById("reader-image-viewer").src = iSrc;
+                        document.getElementById("reader-image-viewer").src = MediaDB.toPlayableUrl(iSrc, "reader_image");
                         imgBlock.classList.remove("hidden-view");
                     } else imgBlock.classList.add("hidden-view");
                 } else imgBlock.classList.add("hidden-view");
 
                 document.getElementById("reader-sharh-empty").classList.toggle("hidden-view", hasSharh);
-                setReaderSectionMode(hasMatn ? "matn" : "sharh");
-                var completeButton = document.getElementById("btn-complete-lesson-go-hw");
-                if (completeButton) completeButton.textContent = mosqueNoRegularHomework(lesson) ? "أتممت الدرس ✓" : "أتممت الدرس المقرر ← الانتقال للواجب";
-
-                document.getElementById("student-lessons-list-view").classList.add("hidden-view");
-                document.getElementById("student-lesson-reader-view").classList.remove("hidden-view");
-                window.scrollTo({ top: 0, behavior: "smooth" });
             }
 
             function renderStudentHomeworkList() {
                 var container = document.getElementById("student-hw-list-view");
+                var filterBar = document.getElementById("student-hw-filter-bar");
+                var otherBooksBar = document.getElementById("student-hw-other-books-bar");
                 var st = getStudentRecord();
-                if (!st) return;
-                var visibleLessons = getBookLessonsSorted(state.selectedBook, true).filter(isLessonVisibleToStudentToday);
-                var lessons = visibleLessons.filter(function(lesson) {
+                if (!st || !container) return;
+                var visibleLessons = getBookLessonsSorted(state.selectedBook, true).filter(function(l) {
+                    if (isLessonVisibleToStudentToday(l)) return true;
+                    var exIso = st.excusedDeadlines && st.excusedDeadlines[l.id];
+                    return !!(exIso && Number.isFinite(Date.parse(exIso)) && Date.parse(exIso) > Date.now());
+                });
+                var allBookHws = visibleLessons.filter(function(lesson) {
                     var res = st.homeworkResults ? st.homeworkResults[lesson.id] : null;
-                    var tafreet = isHomeworkClosedWithoutResult(lesson, st);
-                    var unlocked = isHomeworkUnlockedForStudent(lesson, st, visibleLessons);
-                    return !!(res || (!mosqueNoRegularHomework(lesson) && (tafreet || unlocked || (st.completedLessons && st.completedLessons[lesson.id] && Date.parse(msHomeworkStart(lesson))>Date.now()))));
+                    if (res) return true;
+                    if (mosqueNoRegularHomework(lesson)) return false;
+                    return mosqueEligibleAssessment(st, lesson.book, lesson, null);
                 }).sort(function(a, b) {
                     var rank = function(l) {
                         var r = st.homeworkResults && st.homeworkResults[l.id];
                         var t = isHomeworkClosedWithoutResult(l, st);
                         var u = isHomeworkUnlockedForStudent(l, st, visibleLessons);
-                        if (isTodayLessonObj(l) && !r && !t) return 0;
+                        var futureStart = Date.parse(msHomeworkStart(l)) > Date.now();
+                        if (isTodayLessonObj(l) && !r && !t && !futureStart) return 0;
                         if (u && !r && !t) return 1;
-                        if (!r && !t) return 2;
-                        if (t) return 3;
-                        return 4;
+                        if (!r && !t && !futureStart) return 2;
+                        if (!r && futureStart) return 3;
+                        if (t && !r) return 4;
+                        return 5;
                     };
-                    return rank(a) - rank(b) || (Number(b.weekNumber) || 1) - (Number(a.weekNumber) || 1) || (Number(b.dayNumber) || 1) - (Number(a.dayNumber) || 1);
+                    return rank(a) - rank(b) || (Number(a.weekNumber) || 1) - (Number(b.weekNumber) || 1) || (Number(a.dayNumber) || 1) - (Number(b.dayNumber) || 1);
                 });
 
+                var unsolvedList = allBookHws.filter(function(l) { return !(st.homeworkResults && st.homeworkResults[l.id]); });
+                var solvedList = allBookHws.filter(function(l) { return !!(st.homeworkResults && st.homeworkResults[l.id]); });
+                var curFilter = state.studentHwFilter || "all";
+                if (!["all", "unsolved", "solved"].includes(curFilter)) curFilter = "all";
+                state.studentHwFilter = curFilter;
+
+                if (filterBar) {
+                    var mkFilterBtn = function(key, label, cnt, activeCls) {
+                        var active = curFilter === key;
+                        return '<button type="button" data-st-hw-filter="' + key + '" class="btn-tap px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer ' +
+                            (active ? activeCls : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300') + '">' +
+                            label + ' (<bdi dir="ltr">' + cnt + '</bdi>)</button>';
+                    };
+                    filterBar.innerHTML =
+                        mkFilterBtn("all", "📋 الكل", allBookHws.length, "bg-[#064E3B] text-white border-[#064E3B]") +
+                        mkFilterBtn("unsolved", "📝 غير المحلولة", unsolvedList.length, "bg-[#D97706] text-white border-[#D97706]") +
+                        mkFilterBtn("solved", "✅ تم حلها", solvedList.length, "bg-emerald-600 text-white border-emerald-600");
+                }
+
+                // تنبيه إذا كانت هناك واجبات غير محلولة في كتب أخرى مسجل بها الطالب
+                if (otherBooksBar) {
+                    var otherItems = (state.data.books || []).filter(function(b) {
+                        return b !== state.selectedBook && mosqueStudentCanUseBook(b, st) && !(mosqueCourseForBook(b) || {}).attendanceOnly;
+                    }).map(function(b) {
+                        var visB = getBookLessonsSorted(b, true).filter(isLessonVisibleToStudentToday);
+                        var cnt = visB.filter(function(l) {
+                            return !(st.homeworkResults && st.homeworkResults[l.id]) && !mosqueNoRegularHomework(l) &&
+                                !isHomeworkClosedWithoutResult(l, st) && !(Date.parse(msHomeworkStart(l)) > Date.now()) &&
+                                mosqueEligibleAssessment(st, l.book, l, null);
+                        }).length;
+                        return { book: b, count: cnt };
+                    }).filter(function(x) { return x.count > 0; });
+                    if (otherItems.length > 0) {
+                        otherBooksBar.innerHTML = '<span>📚 لديك واجبات غير محلولة في كتب أخرى:</span>' + otherItems.map(function(item) {
+                            return '<button type="button" data-st-pick-book="' + esc(item.book) + '" class="btn-tap px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-[#92400E] border border-amber-300 font-extrabold cursor-pointer">' +
+                                esc(mosqueBookTitle(item.book)) + ' (<bdi dir="ltr">' + item.count + '</bdi>) ←</button>';
+                        }).join("");
+                        otherBooksBar.classList.remove("hidden-view");
+                    } else {
+                        otherBooksBar.classList.add("hidden-view");
+                    }
+                }
+
+                var lessons = curFilter === "unsolved" ? unsolvedList : (curFilter === "solved" ? solvedList : allBookHws);
+
                 if (lessons.length === 0) {
+                    var emptyTitle = curFilter === "unsolved"
+                        ? "✅ ما شاء الله! لا توجد واجبات غير محلولة في هذا الكتاب حالياً"
+                        : (curFilter === "solved"
+                            ? "📝 لم تحل أي واجب في هذا الكتاب بعد"
+                            : "📝 لا توجد واجبات منشورة في هذا الكتاب حالياً");
                     container.innerHTML = '<div class="col-span-full bg-white p-8 rounded-2xl text-center border border-slate-200 space-y-2">' +
-                        '<p class="text-sm font-extrabold text-[#064E3B]">📝 واجبات اليوم لا تظهر إلا بعد إتمام درس اليوم الظاهر في «الدروس العلمية»</p>' +
-                        '<p class="text-xs text-slate-500 font-bold">افتح درس اليوم، واقرأ المتن والشرح، ثم اضغط «أتممت الدرس المقرر ← الانتقال للواجب». وواجبات الأيام التالية تفتح تلقائياً في يومها بعد إتمام درسها.</p>' +
+                        '<p class="text-sm font-extrabold text-[#064E3B]">' + emptyTitle + '</p>' +
+                        '<p class="text-xs text-slate-500 font-bold">تُفتح واجبات كل يوم تلقائياً في موعدها، ويمكنك مراجعة الدروس العلمية في أي وقت.</p>' +
                     '</div>';
                     return;
                 }
@@ -6628,33 +7293,65 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var dlInfo = getLessonDeadlineInfo(lesson, st);
                     var qCount = (lesson.homeworkQuestions || []).length;
                     var dayLabel = getLessonDisplayDay(lesson);
+                    var completedLesson = !!(st.completedLessons && st.completedLessons[lesson.id]);
+                    var futureStart = !dlInfo.hasPersonalExtension && Date.parse(msHomeworkStart(lesson)) > Date.now();
 
-                    return '<div class="bg-white rounded-2xl border-2 ' + (res ? 'border-emerald-300' : (tafreet ? 'border-red-300 bg-red-50/20' : (unlocked ? 'border-amber-400 shadow-md' : 'border-slate-200'))) + ' p-5 shadow-sm flex flex-col justify-between gap-3.5">' +
+                    // تحديد السبب الدقيق إن كان الواجب غير مفتوح بعد لتوجيه الطالب بضغطة واحدة
+                    var blockingPrev = null;
+                    if (!res && !tafreet && !unlocked && completedLesson && !futureStart && !mosqueCourseForBook(lesson.book)) {
+                        var idxL = visibleLessons.findIndex(function(x) { return x.id === lesson.id; });
+                        if (idxL > 0) {
+                            blockingPrev = visibleLessons.slice(0, idxL).reverse().find(function(x) {
+                                return !mosqueNoRegularHomework(x) && mosqueEligibleAssessment(st, x.book, x, (st.homeworkResults || {})[x.id]) &&
+                                    !(st.homeworkResults && st.homeworkResults[x.id]) && !isHomeworkClosedWithoutResult(x, st);
+                            }) || null;
+                        }
+                    }
+
+                    var statusBadge = res
+                        ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-[#064E3B]">✅ تم الحل: <bdi dir="ltr" class="inline-block font-black">' + res.score + ' / ' + res.total + '</bdi> (<bdi dir="ltr">' + res.percentage + '%</bdi>)</span>'
+                        : (tafreet
+                            ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-700">⛔ انتهت المهلة (لم يُحل)</span>'
+                            : (unlocked
+                                ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white shadow-sm">🟢 جاهز للحل الآن</span>'
+                                : (futureStart
+                                    ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-800">⏳ يفتح قريباً</span>'
+                                    : (!completedLesson
+                                        ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-[#92400E] border border-amber-300">📖 لم يُحل • اقرأ الدرس أولاً</span>'
+                                        : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">🔒 أتمم الواجب السابق أولاً</span>'))));
+
+                    var actionHtml = "";
+                    if (res) {
+                        actionHtml = '<button type="button" data-review-hw="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#92400E] border border-amber-300 font-extrabold text-sm cursor-pointer">👁️ مراجعة الأسئلة وإجاباتي</button>';
+                    } else if (tafreet) {
+                        actionHtml = '<span class="text-xs font-extrabold text-red-700">انتهت المهلة. إذا سلّمت الواجب ولم تظهر نتيجته، راجع المدير.</span>';
+                    } else if (unlocked) {
+                        actionHtml = qCount > 0
+                            ? '<button type="button" data-start-hw="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-6 py-3 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white font-black text-sm sm:text-base shadow-md cursor-pointer">📝 ابدأ حل الواجب الآن ←</button>'
+                            : '<button type="button" data-mark-hw-empty="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer">تأكيد إتمام الدرس ✓</button>';
+                    } else if (futureStart) {
+                        actionHtml = '<span class="text-xs font-bold text-blue-700">⏳ يفتح الواجب في موعده: ' + esc(msScheduleLabel(msHomeworkStart(lesson))) + '</span>';
+                    } else if (!completedLesson) {
+                        actionHtml = '<button type="button" data-open-reader="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-xl bg-[#D97706] hover:bg-amber-600 text-white font-black text-sm shadow-sm cursor-pointer">📖 افتح الدرس لإتمامه وحل الواجب ←</button>';
+                    } else if (blockingPrev) {
+                        var prevUnlocked = isHomeworkUnlockedForStudent(blockingPrev, st, visibleLessons);
+                        actionHtml = prevUnlocked
+                            ? '<button type="button" data-start-hw="' + esc(blockingPrev.id) + '" class="btn-tap w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#92400E] border border-amber-300 font-extrabold text-xs sm:text-sm cursor-pointer">📝 ابدأ بواجب «' + esc(blockingPrev.title) + '» أولاً ←</button>'
+                            : '<button type="button" data-open-reader="' + esc(blockingPrev.id) + '" class="btn-tap w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#92400E] border border-amber-300 font-extrabold text-xs sm:text-sm cursor-pointer">📖 افتح الدرس السابق «' + esc(blockingPrev.title) + '» أولاً ←</button>';
+                    } else {
+                        actionHtml = '<button type="button" data-open-reader="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs sm:text-sm cursor-pointer">📖 فتح الدرس ←</button>';
+                    }
+
+                    return '<div class="bg-white rounded-2xl border-2 ' + (res ? 'border-emerald-300' : (tafreet ? 'border-red-300 bg-red-50/20' : (unlocked ? 'border-emerald-500 shadow-md' : 'border-amber-300'))) + ' p-5 shadow-sm flex flex-col justify-between gap-3.5">' +
                         '<div class="space-y-2">' +
                             '<div class="flex flex-wrap items-center justify-between gap-2">' +
                                 '<span class="px-3 py-1 rounded-xl bg-amber-100 border border-amber-300 text-xs font-extrabold text-[#92400E]">📝 واجب ' + esc(dayLabel) + ' • الأسبوع ' + lesson.weekNumber + '</span>' +
-                                (res
-                                    ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-[#064E3B]">✅ تم الحل: ' + res.score + '/' + res.total + ' (' + res.percentage + '%)</span>'
-                                    : (tafreet
-                                        ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-700">⛔ انتهت المهلة</span>'
-                                        : (unlocked
-                                            ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white shadow-sm">🟢 جاهز للحل الآن</span>'
-                                            : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-200 text-slate-600">🔒 غير متاح بعد</span>'))) +
+                                statusBadge +
                             '</div>' +
                             '<h4 class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-base sm:text-lg font-black text-slate-900">' + esc(lesson.title) + '</h4>' +
                             '<p class="text-xs sm:text-sm text-slate-600 font-bold">❓ عدد الأسئلة: <strong class="text-slate-900">' + qCount + '</strong>' + (!res && dlInfo.hasDeadline ? ' • <span class="' + (dlInfo.expired ? 'text-red-600 font-extrabold' : 'text-emerald-700 font-extrabold') + '">⏳ ' + esc(dlInfo.statusLabel) + '</span>' : '') + '</p>' +
                         '</div>' +
-                        '<div class="pt-3 border-t border-slate-100 flex justify-end">' +
-                            (res
-                                ? '<button type="button" data-review-hw="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#92400E] border border-amber-300 font-extrabold text-sm cursor-pointer">👁️ مراجعة الأسئلة وإجاباتي</button>'
-                                : (tafreet
-                                    ? '<span class="text-xs font-extrabold text-red-700">انتهت المهلة. إذا سلّمت الواجب ولم تظهر نتيجته، راجع المدير.</span>'
-                                    : (unlocked
-                                        ? (qCount > 0
-                                            ? '<button type="button" data-start-hw="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-6 py-3 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white font-black text-sm sm:text-base shadow-md cursor-pointer">📝 ابدأ حل الواجب الآن ←</button>'
-                                            : '<button type="button" data-mark-hw-empty="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer">تأكيد إتمام الدرس ✓</button>')
-                                        : '<span class="text-xs font-bold text-slate-500">🔒 ' + (Date.parse(msHomeworkStart(lesson))>Date.now()?'انتظر موعد فتح الواجب':'راجع الدرس واضغط «أتممت الدرس المقرر»') + '</span>'))) +
-                        '</div>' +
+                        '<div class="pt-3 border-t border-slate-100 flex justify-end">' + actionHtml + '</div>' +
                     '</div>';
                 }).join("");
             }
@@ -6696,11 +7393,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (ex.type === "weekly") {
                             var wLessons = bookLessons.filter(function(l) { return Number(l.weekNumber) === Number(ex.periodNumber); });
                             var wDone = wLessons.filter(function(l) { return !!(st.homeworkResults && st.homeworkResults[l.id]); }).length;
-                            if (!ex.wednesdayReview && !mv5DailyWeekly(ex) && wLessons.length > 0) progressHint = " • واجبات الأسبوع: " + wDone + "/" + wLessons.length;
+                            if (!ex.wednesdayReview && !mv5DailyWeekly(ex) && wLessons.length > 0) progressHint = ' • واجبات الأسبوع: <bdi dir="ltr" class="inline-block">' + wDone + ' / ' + wLessons.length + '</bdi>';
                         }
                         var cardBorder = res ? 'border-emerald-300' : (exSched.closed ? 'border-red-300 bg-red-50/20' : (unlocked ? 'border-amber-400 shadow-md' : 'border-slate-200'));
                         var statusPill = res
-                            ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-[#064E3B]">✅ الدرجة: ' + res.score + '/' + res.total + ' (' + res.percentage + '%)</span>'
+                            ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-[#064E3B]">✅ الدرجة: <bdi dir="ltr" class="inline-block font-black">' + res.score + ' / ' + res.total + '</bdi> (<bdi dir="ltr">' + res.percentage + '%</bdi>)</span>'
                             : (exSched.closed
                                 ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-700">🔴 مُقفل — انتهى الوقت</span>'
                                 : (exSched.notOpenYet
@@ -7053,9 +7750,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var allBookExams = (state.data.exams || []).filter(function(e) { return e.book === state.selectedBook; });
                 var summary = getBookCourseScoreSummary(st, state.selectedBook);
                 var general = getStudentGeneralScore(st);
-                document.getElementById("student-attendance-points").textContent = "الحضور اليومي: " +
-                    general.attendance.daily + " / " + general.attendance.dailyMax + " • الدورات الأسبوعية: " + general.attendance.weekly + "/" + general.attendance.weeklyMax + " (منها المراجعات: "+general.attendance.review+"/"+general.attendance.reviewMax+")" +
-                    " • مكافأة الانتظام: +" + general.attendance.bonus;
+                document.getElementById("student-attendance-points").innerHTML = 'الحضور اليومي: <bdi dir="ltr" class="inline-block font-black">' +
+                    general.attendance.daily + ' / ' + general.attendance.dailyMax + '</bdi> • الدورات الأسبوعية: <bdi dir="ltr" class="inline-block font-black">' + general.attendance.weekly + ' / ' + general.attendance.weeklyMax + '</bdi> (منها المراجعات: <bdi dir="ltr" class="inline-block font-black">' + general.attendance.review + ' / ' + general.attendance.reviewMax + '</bdi>) • مكافأة الانتظام: <bdi dir="ltr" class="inline-block font-black">+' + general.attendance.bonus + '</bdi>';
                 document.getElementById("student-attendance-breakdown").innerHTML = renderAttendanceScoreBreakdown(general.attendance) + mosqueCourseReport(st,false);
 
                 var rows = [];
@@ -7092,7 +7788,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         : "ابدأ بالواجب الأول المتاح.";
                 }
                 if (fracBadgeEl) {
-                    fracBadgeEl.textContent = formatScoreNum(summary.totalEarned) + " / " + formatScoreNum(summary.totalMaxFull) + " درجة";
+                    fracBadgeEl.innerHTML = '<bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(summary.totalEarned) + ' / ' + formatScoreNum(summary.totalMaxFull) + '</bdi> درجة';
                 }
                 if (barEl) {
                     barEl.style.width = Math.min(100, avg) + "%";
@@ -7122,14 +7818,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                                     '<span class="text-sm font-extrabold text-[#064E3B]">' + ms.percentage + '% (' + esc(ms.gradeWord) + ')</span>' +
                                 '</div>' +
                                 '<div class="text-xs text-slate-700 space-y-1 font-bold">' +
-                                    '<p>📝 الواجبات (' + ms.hwDone + '): ' + formatScoreNum(ms.hwScore) + ' / ' + formatScoreNum(ms.hwTotal) + '</p>' +
+                                    '<p>📝 الواجبات (' + ms.hwDone + '): <bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(ms.hwScore) + ' / ' + formatScoreNum(ms.hwTotal) + '</bdi></p>' +
                                     (ms.tafreetCount > 0 ? '<p class="text-red-700 font-extrabold">⚠️ مرات التفريط: ' + ms.tafreetCount + ' (تُحسب صفراً)</p>' : '') +
-                                    '<p>📅 الأسبوعية (' + ms.wkDone + '): ' + formatScoreNum(ms.wkScore) + ' / ' + formatScoreNum(ms.wkTotal) + '</p>' +
-                                    '<p>🗓️ الشهري (' + ms.moDone + '): ' + formatScoreNum(ms.moScore) + ' / ' + formatScoreNum(ms.moTotal) + '</p>' +
+                                    '<p>📅 الأسبوعية (' + ms.wkDone + '): <bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(ms.wkScore) + ' / ' + formatScoreNum(ms.wkTotal) + '</bdi></p>' +
+                                    '<p>🗓️ الشهري (' + ms.moDone + '): <bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(ms.moScore) + ' / ' + formatScoreNum(ms.moTotal) + '</bdi></p>' +
                                 '</div>' +
                                 '<div class="pt-2 border-t border-amber-200 flex items-center justify-between text-xs font-extrabold text-slate-900">' +
                                     '<span>المجموع الكلي للكتاب:</span>' +
-                                    '<span class="text-[#92400E]">' + formatScoreNum(ms.totalScore) + ' / ' + formatScoreNum(ms.totalMax) + '</span>' +
+                                    '<span class="text-[#92400E]"><bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(ms.totalScore) + ' / ' + formatScoreNum(ms.totalMax) + '</bdi></span>' +
                                 '</div>' +
                             '</div>';
                         }).join("");
@@ -7145,8 +7841,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             '<td class="py-2.5 px-3 font-extrabold text-slate-900">' + esc(r.title) + '</td>' +
                             '<td class="py-2.5 px-3 ' + (r.isTafreet ? 'text-red-700 font-extrabold' : 'text-slate-600') + '">' + esc(r.type) + '</td>' +
                             '<td class="py-2.5 px-3 text-slate-600">' + esc(r.book) + '</td>' +
-                            '<td class="py-2.5 px-3 font-extrabold ' + (r.isTafreet ? 'text-red-700' : 'text-[#064E3B]') + '">' + esc(r.score) + '</td>' +
-                            '<td class="py-2.5 px-3 font-extrabold ' + (r.isTafreet ? 'text-red-700' : 'text-[#B45309]') + '">' + esc(r.pct) + '</td>' +
+                            '<td class="py-2.5 px-3 font-extrabold ' + (r.isTafreet ? 'text-red-700' : 'text-[#064E3B]') + '"><bdi dir="ltr" class="inline-block">' + esc(r.score) + '</bdi></td>' +
+                            '<td class="py-2.5 px-3 font-extrabold ' + (r.isTafreet ? 'text-red-700' : 'text-[#B45309]') + '"><bdi dir="ltr" class="inline-block">' + esc(r.pct) + '</bdi></td>' +
                         '</tr>';
                     }).join("");
                 }
@@ -7951,7 +8647,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var hasEmbeddedFull = (l.embeddedSharhKey && EMBEDDED_SHARH_TEXTS[l.embeddedSharhKey]) || (l.book === "الأصول الثلاثة وأدلتها" && l.dayNumber >= 1 && l.dayNumber <= 16);
                     if (hasEmbeddedFull) attachments.push("📘 الشرح الكامل مدمج (ص " + (l.pdfStartPage || 1) + "-" + (l.pdfEndPage || 1) + ")");
                     else if (l.textContent || l.pdfRef) attachments.push("📘 الشرح" + (l.pdfRef ? " (ص " + (l.pdfStartPage || 1) + "-" + (l.pdfEndPage || 1) + ")" : ""));
-                    if (l.audioRef) attachments.push("🎧 صوت");
+                    var effAud = getLessonEffectiveAudioRef(l);
+                    if (effAud) {
+                        var bAud = getBuiltinLessonAudioEntry(l);
+                        attachments.push(isUsingBuiltinAudio(l) && bAud ? ("🎧 صوت المتن مدمج (" + bAud.duration + ")") : "🎧 صوت");
+                    }
                     if (l.videoRef) attachments.push("🎬 فيديو");
                     if (l.imageRef) attachments.push("🖼️ صورة");
 
@@ -8134,6 +8834,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
             function mosqueEligibleAssessment(st,book,a,record) {
                 if(record)return true;
+                if(st && a && a.id && a.published && st.excusedDeadlines && st.excusedDeadlines[a.id]) {
+                    var exMsEl = Date.parse(st.excusedDeadlines[a.id]);
+                    if (Number.isFinite(exMsEl) && exMsEl > Date.now()) return true;
+                }
                 if(!mosqueEnrollment(book,st))return false;
                 if(!a.published)return false;
                 var d=mosqueAssessmentDate(a), start=mosqueStart(book,st);
@@ -8536,7 +9240,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if(!r&&(!Array.isArray(l.homeworkQuestions)||!l.homeworkQuestions.length||(typeof mosqueNoRegularHomework==="function"&&mosqueNoRegularHomework(l))))return;
                     if(!mosqueEligibleAssessment(st,book,l,r))return;
                     var mx=r?(typeof r.gradeMax==="number"?r.gradeMax:Number(r.total)||0):(mosqueV5Grade("homeworkMax")||l.homeworkQuestions.length);
-                    rows.push({kind:"hw",title:l.title,book:book,date:mosqueAssessmentDate(l)||mosqueIso(r&&r.submittedAt),week:Number(l.weekNumber)||1,month:Number(l.monthNumber)||Math.ceil((Number(l.weekNumber)||1)/4),earned:r&&Number(r.total)>0?Math.round((Number(r.score)||0)/Number(r.total)*mx*10)/10:0,max:mx,done:!!r});
+                    rows.push({kind:"hw",id:l.id,title:l.title,book:book,date:mosqueAssessmentDate(l)||mosqueIso(r&&r.submittedAt),week:Number(l.weekNumber)||1,month:Number(l.monthNumber)||Math.ceil((Number(l.weekNumber)||1)/4),earned:r&&Number(r.total)>0?Math.round((Number(r.score)||0)/Number(r.total)*mx*10)/10:0,max:mx,done:!!r});
                 });
                 exams.forEach(function(e){
                     var r=(st.examResults||{})[e.id];
@@ -9441,14 +10145,24 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             var hr = st.homeworkResults && st.homeworkResults[l.id];
                             var defTotal = (hr && hr.total) || (Array.isArray(l.homeworkQuestions) && l.homeworkQuestions.length) || 3;
                             var curScore = hr ? hr.score : "";
+                            var hwDl = !hr && l.published ? getLessonDeadlineInfo(l, st) : null;
+                            var hasPersonalExtMqe = !!(hwDl && hwDl.hasPersonalExtension);
+                            var hwSubLine = hr
+                                ? ('مسجل: <bdi dir="ltr" class="inline-block font-black">' + hr.score + ' / ' + hr.total + '</bdi> (<bdi dir="ltr">' + hr.percentage + '%</bdi>)')
+                                : ('لم يُسلّم بعد' + (hwDl && hwDl.hasDeadline ? (' • <span class="' + (hwDl.expired ? 'text-red-600' : 'text-emerald-700') + ' font-extrabold">⏳ ' + esc(hwDl.statusLabel) + (hwDl.deadlineFormatted ? ' (' + esc(hwDl.deadlineFormatted) + ')' : '') + '</span>') : '') + (hasPersonalExtMqe ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#92400E] border border-amber-300 font-extrabold">✨ تمديد</span>' : ''));
                             return '<div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">' +
-                                '<div class="min-w-0 flex-1"><p class="font-extrabold text-slate-900 text-xs">' + esc(l.title) + '</p><p class="text-[11px] text-slate-500 font-bold">' + (hr ? ('مسجل: ' + hr.score + ' / ' + hr.total + ' (' + hr.percentage + '%)') : 'لم يُسلّم بعد') + '</p></div>' +
-                                '<div class="flex items-center gap-1 shrink-0" dir="ltr">' +
+                                '<div class="min-w-0 flex-1"><p class="font-extrabold text-slate-900 text-xs">' + esc(l.title) + '</p><p class="text-[11px] text-slate-500 font-bold">' + hwSubLine + '</p></div>' +
+                                '<div class="flex flex-wrap items-center gap-1 shrink-0" dir="ltr">' +
                                     '<input type="number" min="0" step="0.5" max="100" value="' + esc(String(curScore)) + '" placeholder="الدرجة" data-mqe-res-score="hw|' + esc(l.id) + '" class="w-16 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white text-center">' +
                                     '<span class="text-xs font-bold">/</span>' +
                                     '<input type="number" min="1" step="0.5" max="100" value="' + esc(String(defTotal)) + '" data-mqe-res-total="hw|' + esc(l.id) + '" class="w-14 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white text-center">' +
                                     '<button type="button" data-mqe-save-res="hw|' + esc(l.id) + '" class="px-2.5 py-1 rounded-lg bg-[#064E3B] text-white text-[11px] font-black cursor-pointer">حفظ</button>' +
-                                    (hr ? '<button type="button" data-mqe-clear-res="hw|' + esc(l.id) + '" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold cursor-pointer">حذف</button>' : '') +
+                                    (hr
+                                        ? '<button type="button" data-mqe-clear-res="hw|' + esc(l.id) + '" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold cursor-pointer">حذف</button>'
+                                        : (l.published
+                                            ? '<button type="button" data-grant-student-excuse="' + esc(sKey) + '|' + esc(l.id) + '" class="px-2 py-1 rounded-lg bg-amber-100 text-[#92400E] border border-amber-300 text-[11px] font-bold cursor-pointer">' + (hasPersonalExtMqe ? '✏️ تعديل التمديد' : '⏳ تمديد') + '</button>' +
+                                              (hasPersonalExtMqe ? '<button type="button" data-cancel-student-excuse="' + esc(sKey) + '|' + esc(l.id) + '" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold cursor-pointer">✕ إلغاء التمديد</button>' : '')
+                                            : '')) +
                                 '</div>' +
                             '</div>';
                         }).join("") : '<p class="text-slate-400 text-center py-4">لا توجد واجبات في هذا الكتاب بعد.</p>') +
@@ -9461,7 +10175,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             var defTotal = (er && er.total) || (Array.isArray(ex.questions) && ex.questions.length) || (ex.type === "monthly" ? 20 : 8);
                             var curScore = er ? er.score : "";
                             return '<div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">' +
-                                '<div class="min-w-0 flex-1"><p class="font-extrabold text-slate-900 text-xs">' + esc(ex.title) + '</p><p class="text-[11px] text-slate-500 font-bold">' + (er ? ('مسجل: ' + er.score + ' / ' + er.total + ' (' + er.percentage + '%)') : 'لم يُختبر بعد') + '</p></div>' +
+                                '<div class="min-w-0 flex-1"><p class="font-extrabold text-slate-900 text-xs">' + esc(ex.title) + '</p><p class="text-[11px] text-slate-500 font-bold">' + (er ? ('مسجل: <bdi dir="ltr" class="inline-block font-black">' + er.score + ' / ' + er.total + '</bdi> (<bdi dir="ltr">' + er.percentage + '%</bdi>)') : 'لم يُختبر بعد') + '</p></div>' +
                                 '<div class="flex items-center gap-1 shrink-0" dir="ltr">' +
                                     '<input type="number" min="0" step="0.5" max="200" value="' + esc(String(curScore)) + '" placeholder="الدرجة" data-mqe-res-score="ex|' + esc(ex.id) + '" class="w-16 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white text-center">' +
                                     '<span class="text-xs font-bold">/</span>' +
@@ -9666,6 +10380,93 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                         function mosqueDetailDate(d){return mosqueDateValid(d)?'<bdi>'+esc(d)+'</bdi> • '+esc(getHijriDateFormatted(d)):esc(d||"بدون تاريخ");}
             function mosqueDetailCard(label,value,sub){return '<div class="p-3 bg-white rounded-xl border border-slate-200"><span class="block text-xs text-slate-600 font-bold">'+esc(label)+'</span><strong class="text-lg text-[#064E3B] block"><bdi dir="ltr" class="inline-block">'+esc(String(value))+'</bdi></strong>'+(sub?'<p class="text-[11px] text-slate-600">'+esc(sub)+'</p>':'')+'</div>';}
+            function getStudentUnsubmittedLessonsForAdmin(st) {
+                if (!st) return [];
+                var results = st.homeworkResults || {};
+                var excused = st.excusedDeadlines || {};
+                var todayIso = attendanceTodayIso();
+                return (state.data.lessons || []).filter(function(l) {
+                    if (!l || !l.published || l.isWednesdayReview) return false;
+                    if (!Array.isArray(l.homeworkQuestions) || !l.homeworkQuestions.length) return false;
+                    if (mosqueNoRegularHomework(l)) return false;
+                    if (results[l.id]) return false;
+                    if (excused[l.id]) return true;
+                    if (mosqueEnrollment(l.book, st)) return true;
+                    if (mosqueHasBookHistory(l.book, st)) return true;
+                    return false;
+                }).sort(function(a, b) {
+                    var aDaily = mosqueMode(a.book) === "daily" ? 0 : 1;
+                    var bDaily = mosqueMode(b.book) === "daily" ? 0 : 1;
+                    if (aDaily !== bDaily) return aDaily - bDaily;
+                    var bk = String(a.book || "").localeCompare(String(b.book || ""), "ar");
+                    if (bk !== 0) return bk;
+                    return (Number(a.weekNumber) || 1) - (Number(b.weekNumber) || 1) || (Number(a.dayNumber) || 1) - (Number(b.dayNumber) || 1);
+                }).map(function(l) {
+                    var d = mosqueAssessmentDate(l);
+                    var start = mosqueStart(l.book, st);
+                    var beforeStart = !!(start && d && d < start);
+                    var futureDate = !!(d && d > todayIso);
+                    return { lesson: l, beforeStart: beforeStart, futureDate: futureDate };
+                });
+            }
+
+            function renderAdminUnsubmittedHwSection(st, sKeyOpt) {
+                var items = getStudentUnsubmittedLessonsForAdmin(st);
+                if (!items.length) return "";
+                var stIdent = sKeyOpt || getStudentStorageKey(st) || st.email || "";
+                return '<div class="p-3.5 rounded-2xl bg-red-50 border border-red-200 space-y-2">' +
+                    '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                        '<p class="text-xs font-extrabold text-red-700">⏳ الواجبات غير المسلّمة (' + items.length + ') — يمكنك التمديد أو إلغاء التمديد لأي واجب:</p>' +
+                    '</div>' +
+                    items.map(function(entry) {
+                        var tl = entry.lesson;
+                        var dl = getLessonDeadlineInfo(tl, st);
+                        var badgeCls = dl.isUpcoming
+                            ? 'bg-blue-50 text-blue-800 border-blue-200'
+                            : (dl.expired ? 'bg-red-100 text-red-700 border-red-200' : 'bg-emerald-100 text-[#064E3B] border-emerald-300');
+                        var badgeIcon = dl.isUpcoming ? '📅' : (dl.expired ? '⛔' : '⏳');
+                        var endNote = dl.deadlineFormatted ? ((dl.expired ? ' • انتهى: ' : ' • ينتهي: ') + dl.deadlineFormatted) : '';
+                        return '<div class="p-3 rounded-xl bg-white border border-red-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+                            '<div class="space-y-1 min-w-0 flex-1">' +
+                                '<strong class="text-slate-900 block">' + esc(mosqueBookTitle(tl.book)) + ' — ' + esc(tl.title) + '</strong>' +
+                                '<div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">' +
+                                    '<span class="text-slate-500">📅 ' + esc(getLessonDisplayDay(tl)) + ' • الأسبوع ' + (tl.weekNumber || 1) + '</span>' +
+                                    '<span class="px-2 py-0.5 rounded-lg border font-extrabold ' + badgeCls + '">' + badgeIcon + ' ' + esc(dl.statusLabel + endNote) + '</span>' +
+                                    (dl.hasPersonalExtension ? '<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-[#92400E] border border-amber-300 font-extrabold">✨ تمديد شخصي</span>' : '') +
+                                    (entry.beforeStart && !dl.hasPersonalExtension ? '<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-300 font-bold">قبل تاريخ بداية الطالب</span>' : '') +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+                                '<button type="button" data-grant-student-excuse="' + esc(stIdent) + '|' + esc(tl.id) + '" class="btn-tap px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer">' + (dl.hasPersonalExtension ? '✏️ تعديل التمديد' : '⏳ تمديد المهلة') + '</button>' +
+                                (dl.hasPersonalExtension ? '<button type="button" data-cancel-student-excuse="' + esc(stIdent) + '|' + esc(tl.id) + '" class="btn-tap px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] cursor-pointer">✕ إلغاء التمديد</button>' : '') +
+                            '</div>' +
+                        '</div>';
+                    }).join("") +
+                '</div>';
+            }
+
+            async function cancelStudentHomeworkExtension(studentIdent, lessonId) {
+                if (!state.session || state.session.role !== "admin") return false;
+                var found = resolveStudentEntry(studentIdent);
+                var stEx = found && found.student;
+                if (!stEx) { notify("تعذر العثور على الطالب.", "error"); return false; }
+                ensureStudentStructure(stEx);
+                var currentPersonal = (stEx.excusedDeadlines || {})[lessonId] || null;
+                if (!currentPersonal) { notify("لا يوجد تمديد شخصي مفعّل لهذا الواجب.", "info"); return false; }
+                delete stEx.excusedDeadlines[lessonId];
+                writeStudentOp(stEx, "deadline", { target: lessonId, at: null, previous: currentPersonal });
+                renderAdminStudentsSection();
+                if (state.inspectedStudentEmail) {
+                    renderInspectedStudentModal(stEx.email, state.inspectedDetailTab || "answers");
+                }
+                var mqeEl = document.getElementById("master-quick-edit-modal");
+                if (mqeEl && !mqeEl.classList.contains("hidden-view") && masterQuickEditCtx && masterQuickEditCtx.sKey) {
+                    renderMasterQuickEditBody();
+                }
+                notify("تم إلغاء التمديد الشخصي للواجب بنجاح ✓", "success");
+                return true;
+            }
+
             function mosqueDetailRows(st,kind){
                 var general=getStudentGeneralScore(st), a=general.attendance, ar=a.days||[], mt=mosqueMatnGrades(st), academic=[];
                 mosqueBookList().forEach(function(book){academic=academic.concat(mosqueAcademic(st,book));});
@@ -9683,7 +10484,29 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if(kind==="matn")return mosqueDetailCard("درجات التسميع",formatScoreNum(general.matn.points)+" / "+formatScoreNum(general.matn.max))+'<div class="space-y-2">'+(mt.slice().sort(function(x,y){return y.date.localeCompare(x.date);}).map(function(r){return line(mosqueBookTitle(r.book),mosqueDetailDate(r.date)+" • "+esc(r.kind==="gather"?"الجمع الأسبوعي":r.kind==="weekly"?"الدرس الأسبوعي":"التسميع اليومي"),formatScoreNum(r.points)+" / "+formatScoreNum(r.max));}).join("")||empty)+'</div>';
                 if(kind==="homework"||kind==="exams"){
                     var filtered=academic.filter(function(r){return kind==="homework"?r.kind==="hw":r.kind!=="hw";});
-                    return '<div class="grid grid-cols-2 gap-2">'+mosqueDetailCard(kind==="homework"?"الواجبات المسلّمة":"الاختبارات المكتملة",filtered.filter(function(r){return r.done;}).length+" / "+filtered.length)+mosqueDetailCard("المحصلة",formatScoreNum(filtered.reduce(function(n,r){return n+r.earned;},0))+" / "+formatScoreNum(filtered.reduce(function(n,r){return n+r.max;},0)))+'</div><div class="space-y-2">'+(filtered.sort(function(x,y){return String(y.date).localeCompare(String(x.date));}).map(function(r){return line(r.title,esc(mosqueBookTitle(r.book))+" • "+mosqueDetailDate(r.date)+" • "+(r.done?"تم التسليم":"لم يُسلّم"),formatScoreNum(r.earned)+" / "+formatScoreNum(r.max));}).join("")||empty)+'</div><button type="button" data-st-detail-tab="answers" class="btn-tap px-3 py-2 bg-emerald-50 text-[#064E3B] rounded-xl border font-bold">تفاصيل الإجابات وتمديد الواجبات</button>';
+                    var unsubmittedAdminHtml = kind === "homework" ? renderAdminUnsubmittedHwSection(st, getStudentStorageKey(st)) : "";
+                    var stIdentHw = getStudentStorageKey(st) || st.email || "";
+                    return '<div class="grid grid-cols-2 gap-2">'+mosqueDetailCard(kind==="homework"?"الواجبات المسلّمة":"الاختبارات المكتملة",filtered.filter(function(r){return r.done;}).length+" / "+filtered.length)+mosqueDetailCard("المحصلة",formatScoreNum(filtered.reduce(function(n,r){return n+r.earned;},0))+" / "+formatScoreNum(filtered.reduce(function(n,r){return n+r.max;},0)))+'</div>' +
+                        unsubmittedAdminHtml +
+                        '<div class="space-y-2">'+(filtered.sort(function(x,y){return String(y.date).localeCompare(String(x.date));}).map(function(r){
+                        var extraTime = "";
+                        var extraBtns = "";
+                        if (kind === "homework" && !r.done && r.id) {
+                            var hwL = (state.data.lessons || []).find(function(x) { return x.id === r.id; });
+                            if (hwL && hwL.published) {
+                                var hwDlInfo = getLessonDeadlineInfo(hwL, st);
+                                if (hwDlInfo && hwDlInfo.hasDeadline) {
+                                    extraTime = ' • <span class="font-extrabold ' + (hwDlInfo.expired ? 'text-red-600' : 'text-emerald-700') + '">⏳ ' + esc(hwDlInfo.statusLabel) + (hwDlInfo.deadlineFormatted ? ' (ينتهي: ' + esc(hwDlInfo.deadlineFormatted) + ')' : '') + '</span>' +
+                                        (hwDlInfo.hasPersonalExtension ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-[#92400E] border border-amber-300 font-extrabold">✨ تمديد</span>' : '');
+                                }
+                                extraBtns = '<div class="flex flex-wrap items-center gap-1 mt-1">' +
+                                    '<button type="button" data-grant-student-excuse="' + esc(stIdentHw) + '|' + esc(hwL.id) + '" class="btn-tap px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer">' + (hwDlInfo && hwDlInfo.hasPersonalExtension ? '✏️ تعديل التمديد' : '⏳ تمديد المهلة') + '</button>' +
+                                    (hwDlInfo && hwDlInfo.hasPersonalExtension ? '<button type="button" data-cancel-student-excuse="' + esc(stIdentHw) + '|' + esc(hwL.id) + '" class="btn-tap px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] cursor-pointer">✕ إلغاء التمديد</button>' : '') +
+                                '</div>';
+                            }
+                        }
+                        return line(r.title,esc(mosqueBookTitle(r.book))+" • "+mosqueDetailDate(r.date)+" • "+(r.done?"تم التسليم":"لم يُسلّم")+extraTime+extraBtns,formatScoreNum(r.earned)+" / "+formatScoreNum(r.max));
+                    }).join("")||empty)+'</div><button type="button" data-st-detail-tab="answers" class="btn-tap px-3 py-2 bg-emerald-50 text-[#064E3B] rounded-xl border font-bold">تفاصيل الإجابات وتمديد الواجبات</button>';
                 }
                 if(kind==="periods"){
                     return mosqueCourseReport(st,true)+'<div class="space-y-2"><h4 class="font-extrabold text-[#064E3B]">الدرجات الشهرية</h4>'+ (mosqueBookList().flatMap(function(book){return calculateStudentMonthlyGrades(st,book).map(function(x){return line(mosqueBookTitle(book)+" — الشهر "+x.month,"واجبات "+formatScoreNum(x.hwScore)+"/"+formatScoreNum(x.hwTotal)+" • أسبوعي "+formatScoreNum(x.wkScore)+"/"+formatScoreNum(x.wkTotal)+" • شهري "+formatScoreNum(x.moScore)+"/"+formatScoreNum(x.moTotal),formatScoreNum(x.totalScore)+" / "+formatScoreNum(x.totalMax));});}).join("")||empty)+'</div>';
@@ -9751,23 +10574,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     Object.values(st.examResults || {}).forEach(function(r) { allSubmissions.push({ kind: "اختبار", rec: r }); });
                     allSubmissions.sort(function(a, b) { return String(b.rec.submittedAt || "").localeCompare(String(a.rec.submittedAt || "")); });
 
-                    var tafreetLessons = (state.data.lessons || []).filter(function(l) {
-                        return l.published && Array.isArray(l.homeworkQuestions) && l.homeworkQuestions.length > 0 && !st.homeworkResults[l.id] && !mosqueNoRegularHomework(l) && mosqueEligibleAssessment(st,l.book,l,null);
-                    });
-                    var tafreetSectionHtml = tafreetLessons.length === 0 ? "" :
-                        '<div class="p-3.5 rounded-2xl bg-red-50 border border-red-200 space-y-2">' +
-                            '<p class="text-xs font-extrabold text-red-700">⏳ الواجبات غير المسلّمة (' + tafreetLessons.length + '):</p>' +
-                            tafreetLessons.map(function(tl) {
-                                var dl = getLessonDeadlineInfo(tl, st);
-                                return '<div class="p-2.5 rounded-xl bg-white border border-red-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
-                                    '<div><strong class="text-slate-900">' + esc(tl.book) + ' — ' + esc(tl.title) + '</strong>' +
-                                    '<span class="block text-[11px] font-bold ' + (dl.expired ? 'text-red-600' : 'text-emerald-700') + '">📅 ' + esc(getLessonDisplayDay(tl)) + ' • الأسبوع ' + tl.weekNumber + ' • ' + esc(dl.statusLabel) + '</span></div>' +
-                                    '<button type="button" data-grant-student-excuse="' + esc(st.email) + '|' + esc(tl.id) + '" class="btn-tap px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer">⏳ تمديد المهلة</button>' +
-                                '</div>';
-                            }).join("") +
-                        '</div>';
+                    var tafreetSectionHtml = renderAdminUnsubmittedHwSection(st, found.key);
 
-                    if (allSubmissions.length === 0 && tafreetLessons.length === 0) {
+                    if (allSubmissions.length === 0 && !tafreetSectionHtml) {
                         body.innerHTML = '<div class="py-10 text-center text-slate-400 font-bold text-sm">لم يُسلّم الطالب أي واجب أو اختبار بعد.</div>';
                     } else {
                         body.innerHTML = tafreetSectionHtml + allSubmissions.map(function(item) {
@@ -9793,7 +10602,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                                         '<p class="text-[11px] text-slate-500 font-bold">تاريخ التسليم: ' + formatDateTimeAr(r.submittedAt) + '</p>' +
                                     '</div>' +
                                     '<div class="text-left">' +
-                                        '<span class="text-base font-extrabold text-[#064E3B] block">' + r.score + ' / ' + r.total + ' (' + r.percentage + '%)</span>' +
+                                        '<span class="text-base font-extrabold text-[#064E3B] block"><bdi dir="ltr" class="inline-block font-black">' + r.score + ' / ' + r.total + '</bdi> (<bdi dir="ltr">' + r.percentage + '%</bdi>)</span>' +
                                         '<span class="text-[11px] font-bold text-[#92400E]">' + getGradeWord(r.percentage) + '</span>' +
                                     '</div>' +
                                 '</div>' +
@@ -10410,12 +11219,17 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var statusEl = document.getElementById("existing-audio-status");
                 var moveSel = document.getElementById("existing-audio-move-target");
                 var trimBtn = document.getElementById("btn-existing-audio-trim");
-                if (!box || !lesson || !lesson.audioRef) {
+                var resyncBtn = document.getElementById("btn-existing-audio-resync");
+                var effAudioRef = getLessonEffectiveAudioRef(lesson);
+                var builtinAudio = getBuiltinLessonAudioEntry(lesson);
+                var usingBuiltin = isUsingBuiltinAudio(lesson);
+                if (!box || !lesson || !effAudioRef) {
                     if (box) box.classList.add("hidden-view");
                     return;
                 }
                 box.classList.remove("hidden-view");
                 mediaEditorState.removeExistingAudio = false;
+                if (resyncBtn) resyncBtn.classList.toggle("hidden-view", !effAudioRef.startsWith("idb:"));
                 var others = (state.data.lessons || []).filter(function(x) { return x && x.id !== lesson.id && !x.isWednesdayReview; })
                     .sort(function(a, b) {
                         var aSame = a.book === lesson.book ? 0 : 1;
@@ -10426,21 +11240,56 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (moveSel) {
                     moveSel.innerHTML = others.length
                         ? others.map(function(x) {
-                            return '<option value="' + esc(x.id) + '">' + esc(mosqueBookTitle(x.book)) + ' — ' + esc(x.title) + (x.audioRef ? ' (به صوت)' : '') + '</option>';
+                            return '<option value="' + esc(x.id) + '">' + esc(mosqueBookTitle(x.book)) + ' — ' + esc(x.title) + (getLessonEffectiveAudioRef(x) ? ' (به صوت)' : '') + '</option>';
                         }).join("")
                         : '<option value="">لا توجد دروس أخرى</option>';
                 }
                 var aSrc = "";
-                try { aSrc = await MediaDB.get(lesson.audioRef); } catch (_) { aSrc = ""; }
+                try { aSrc = await MediaDB.get(effAudioRef); } catch (_) { aSrc = ""; }
                 mediaEditorState.existingAudioSrc = aSrc || "";
                 if (aSrc) {
                     player.classList.remove("hidden-view");
-                    player.src = aSrc;
-                    statusEl.textContent = lesson.audioRef.startsWith("idb:") ? "ملف محفوظ في الجهاز ✓" : "رابط صوتي مباشر ✓";
+                    player.onerror = function() {
+                        if (usingBuiltin && statusEl) {
+                            statusEl.textContent = "⚠️ ارفع مجلد audio بجانب index.html على GitHub ليشتغل الصوت المدمج";
+                        }
+                    };
+                    player.src = MediaDB.toPlayableUrl(aSrc, "admin_audio");
+                    try { player.load(); } catch (_) {}
+                    if (effAudioRef.startsWith("idb:")) {
+                        var audioKey = effAudioRef.slice(4);
+                        statusEl.textContent = "⏳ جاري التحقق من مزامنة الصوت للطلاب...";
+                        MediaDB.hasInCloud(audioKey).then(async function(inCloud) {
+                            if (inCloud) {
+                                statusEl.textContent = "متزامن في السحابة ويظهر لجميع الطلاب ✓";
+                            } else {
+                                statusEl.textContent = "☁️ جاري رفع الصوت للسحابة ليظهر للطلاب...";
+                                var upRes = await MediaDB.uploadToCloud(audioKey, aSrc);
+                                if (upRes && upRes.ok) {
+                                    if (upRes.ref && upRes.ref !== lesson.audioRef) {
+                                        lesson.audioRef = upRes.ref;
+                                        queueCloudOps([{ kind: "school-content", map: "lessons", target: lesson.id, record: lesson }]);
+                                    }
+                                    statusEl.textContent = "تم رفعه للسحابة ويظهر للطلاب الآن ✓ (" + (upRes.mode === "storage" ? "Storage" : (upRes.mode === "inline" ? "مدمج" : "Firestore")) + ")";
+                                    notify("تمت مزامنة صوت هذا الدرس للسحابة ليظهر للطلاب ✓", "success");
+                                } else if (upRes && upRes.reason === "too_large") {
+                                    statusEl.textContent = "⚠️ حجم الصوت كبير جداً (" + upRes.sizeMB + "MB) — قصّه أو استخدم رابطاً مباشراً";
+                                } else {
+                                    statusEl.textContent = "⚠️ لم يُرفع للسحابة: " + (upRes && upRes.error ? upRes.error : "تحقق من اتصال وصلاحيات Firebase");
+                                }
+                            }
+                        });
+                    } else if (usingBuiltin && builtinAudio) {
+                        statusEl.textContent = "صوت المتن المدمج في الموقع (فوري لجميع الطلاب) ✓ • المدة " + builtinAudio.duration;
+                    } else if (effAudioRef.startsWith("data:")) {
+                        statusEl.textContent = "صوت مدمج في الدرس (يظهر لجميع الطلاب تلقائياً) ✓";
+                    } else {
+                        statusEl.textContent = "رابط صوتي مباشر (يظهر لجميع الطلاب) ✓";
+                    }
                     if (trimBtn) trimBtn.disabled = false;
                 } else {
                     player.classList.add("hidden-view");
-                    statusEl.textContent = "مرفق مرتبط بالدرس (يمكنك حذفه أو نقله أو رفع بديل)";
+                    statusEl.textContent = "⚠️ الصوت غير موجود في السحابة أو هذا الجهاز — ارفع ملف الصوت مجدداً ثم اضغط حفظ";
                     if (trimBtn) trimBtn.disabled = true;
                 }
             }
@@ -10568,23 +11417,37 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
             function audioBufferToWavDataUrl(buffer) {
-                var numChannels = buffer.numberOfChannels, sampleRate = buffer.sampleRate;
-                var length = buffer.length * numChannels * 2 + 44;
+                var numChannels = buffer.numberOfChannels, srcRate = buffer.sampleRate;
+                var durSec = buffer.length / srcRate;
+                // ضغط ذكي بصوت أحادي واضح (16kHz/11kHz/8kHz) لتقليل الحجم 6-12 ضعفاً وسرعة الرفع والتشغيل للطلاب
+                var targetRate = durSec > 180 ? 8000 : (durSec > 45 ? 11025 : 16000);
+                var outRate = Math.min(srcRate, targetRate);
+                var ratio = srcRate / outRate;
+                var outLen = Math.max(1, Math.floor(buffer.length / ratio));
+                var length = outLen * 2 + 44;
                 var ab = new ArrayBuffer(length), view = new DataView(ab);
                 function writeStr(off, s) { for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
                 writeStr(0, "RIFF"); view.setUint32(4, length - 8, true); writeStr(8, "WAVE"); writeStr(12, "fmt ");
-                view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, numChannels, true);
-                view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * numChannels * 2, true);
-                view.setUint16(32, numChannels * 2, true); view.setUint16(34, 16, true);
-                writeStr(36, "data"); view.setUint32(40, buffer.length * numChannels * 2, true);
+                view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+                view.setUint32(24, outRate, true); view.setUint32(28, outRate * 2, true);
+                view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+                writeStr(36, "data"); view.setUint32(40, outLen * 2, true);
                 var offset = 44, channels = [];
                 for (var c = 0; c < numChannels; c++) channels.push(buffer.getChannelData(c));
-                for (var i = 0; i < buffer.length; i++) {
+                var maxIdx = buffer.length - 1;
+                for (var i = 0; i < outLen; i++) {
+                    var srcPos = i * ratio;
+                    var idx0 = Math.floor(srcPos);
+                    var idx1 = idx0 < maxIdx ? idx0 + 1 : maxIdx;
+                    var frac = srcPos - idx0;
+                    var sum = 0;
                     for (var ch = 0; ch < numChannels; ch++) {
-                        var sample = Math.max(-1, Math.min(1, channels[ch][i]));
-                        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
-                        offset += 2;
+                        var chData = channels[ch];
+                        sum += chData[idx0] + (chData[idx1] - chData[idx0]) * frac;
                     }
+                    var sample = Math.max(-1, Math.min(1, sum / numChannels));
+                    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+                    offset += 2;
                 }
                 var bytes = new Uint8Array(ab), binary = "", chunkSize = 8192;
                 for (var j = 0; j < bytes.length; j += chunkSize) binary += String.fromCharCode.apply(null, bytes.subarray(j, j + chunkSize));
@@ -10724,7 +11587,33 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 document.getElementById("btn-dialog-close").addEventListener("click", function() { resolveDialog(false); });
                 document.getElementById("btn-dialog-cancel").addEventListener("click", function() { resolveDialog(false); });
                 document.getElementById("btn-dialog-confirm").addEventListener("click", function() { resolveDialog(true); });
+                var btnDialogRemoveExt = document.getElementById("btn-dialog-remove-extension");
+                if (btnDialogRemoveExt) {
+                    btnDialogRemoveExt.addEventListener("click", function() { resolveDialog("cancel-extension"); });
+                }
                 document.getElementById("extension-mode").addEventListener("change", refreshExtensionFields);
+                document.getElementById("extension-amount").addEventListener("input", updateExtensionPreview);
+                document.getElementById("extension-date").addEventListener("input", updateExtensionPreview);
+                document.getElementById("btn-ext-today-9pm").addEventListener("click", function() {
+                    document.getElementById("extension-mode").value = "date";
+                    document.getElementById("extension-date").value = getDefaultExtension9PmYemen(Date.now());
+                    refreshExtensionFields();
+                });
+                document.getElementById("btn-ext-plus-2h").addEventListener("click", function() {
+                    document.getElementById("extension-mode").value = "hours";
+                    document.getElementById("extension-amount").value = "2";
+                    refreshExtensionFields();
+                });
+                document.getElementById("btn-ext-plus-6h").addEventListener("click", function() {
+                    document.getElementById("extension-mode").value = "hours";
+                    document.getElementById("extension-amount").value = "6";
+                    refreshExtensionFields();
+                });
+                document.getElementById("btn-ext-plus-24h").addEventListener("click", function() {
+                    document.getElementById("extension-mode").value = "hours";
+                    document.getElementById("extension-amount").value = "24";
+                    refreshExtensionFields();
+                });
                 document.getElementById("dialog-input").addEventListener("keydown", function(e) {
                     if (e.key === "Enter") { e.preventDefault(); resolveDialog(true); }
                 });
@@ -10875,19 +11764,38 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     btn.addEventListener("click", function() { setReaderSectionMode(btn.getAttribute("data-reader-view")); });
                 });
 
-                document.querySelectorAll("[data-quick-nav-tab]").forEach(function(btn) {
-                    btn.addEventListener("click", function() { switchStudentTab(btn.getAttribute("data-quick-nav-tab")); });
-                });
-
                 document.getElementById("btn-back-to-lessons-list").addEventListener("click", function() {
                     if (isHomeworkLockedActive()) {
                         notify("⛔ أتمم الواجب أولاً!", "error");
                         return;
                     }
+                    var rAudio = document.getElementById("reader-audio-player");
+                    if (rAudio) { try { rAudio.pause(); } catch (_) {} }
                     state.activeLessonId = null;
                     document.getElementById("student-lesson-reader-view").classList.add("hidden-view");
                     document.getElementById("student-lessons-list-view").classList.remove("hidden-view");
                     renderStudentLessonsGrid();
+                });
+                document.getElementById("btn-reader-audio-loop").addEventListener("click", function() {
+                    var rAudio = document.getElementById("reader-audio-player");
+                    if (!rAudio) return;
+                    rAudio.loop = !rAudio.loop;
+                    this.classList.toggle("bg-[#064E3B]", rAudio.loop);
+                    this.classList.toggle("text-white", rAudio.loop);
+                    this.classList.toggle("border-[#064E3B]", rAudio.loop);
+                    this.classList.toggle("bg-white", !rAudio.loop);
+                    this.classList.toggle("text-[#064E3B]", !rAudio.loop);
+                    this.classList.toggle("border-emerald-300", !rAudio.loop);
+                    this.textContent = rAudio.loop ? "🔁 التكرار مفعّل ✓" : "🔁 تكرار";
+                });
+                document.getElementById("btn-reader-audio-speed").addEventListener("click", function() {
+                    var rAudio = document.getElementById("reader-audio-player");
+                    if (!rAudio) return;
+                    var speeds = [0.75, 1, 1.25, 1.5];
+                    var cur = speeds.indexOf(Number(rAudio.playbackRate) || 1);
+                    var next = speeds[(cur + 1) % speeds.length];
+                    rAudio.playbackRate = next;
+                    this.innerHTML = '<bdi dir="ltr">' + next + 'x</bdi>';
                 });
 
                 document.getElementById("btn-complete-lesson-go-hw").addEventListener("click", function() {
@@ -11154,13 +12062,49 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         loadAdminAudioForTrim(e.target.files[0]);
                     }
                 });
+                document.getElementById("btn-existing-audio-resync").addEventListener("click", async function() {
+                    var editId = document.getElementById("edit-lesson-id").value;
+                    var srcLesson = editId ? state.data.lessons.find(function(l) { return l.id === editId; }) : null;
+                    var statusEl = document.getElementById("existing-audio-status");
+                    var effAudioRef = getLessonEffectiveAudioRef(srcLesson);
+                    if (!srcLesson || !effAudioRef) { notify("لا يوجد صوت مرفق بهذا الدرس.", "error"); return; }
+                    if (!effAudioRef.startsWith("idb:")) {
+                        notify("هذا الصوت مدمج ومتاح بالفعل لجميع الطلاب ✓", "success");
+                        return;
+                    }
+                    var raw = mediaEditorState.existingAudioSrc || await MediaDB.get(effAudioRef);
+                    if (!raw) {
+                        notify("⚠️ لم نجد ملف الصوت على هذا الجهاز — اختر الملف الصوتي مجدداً واضغط حفظ الدرس.", "error");
+                        return;
+                    }
+                    this.disabled = true;
+                    if (statusEl) statusEl.textContent = "☁️ جاري رفع الصوت للسحابة...";
+                    try {
+                        var upRes = await MediaDB.uploadToCloud(effAudioRef.slice(4), raw);
+                        if (upRes && upRes.ok) {
+                            if (upRes.ref && upRes.ref !== srcLesson.audioRef) {
+                                srcLesson.audioRef = upRes.ref;
+                                queueCloudOps([{ kind: "school-content", map: "lessons", target: srcLesson.id, record: srcLesson }]);
+                            }
+                            if (statusEl) statusEl.textContent = "متزامن في السحابة ويظهر لجميع الطلاب ✓ (" + Math.round((upRes.size || 0) / 1024) + " KB)";
+                            notify("تمت مزامنة الصوت للسحابة بنجاح ويظهر للطلاب الآن ✓", "success");
+                        } else {
+                            var errMsg = (upRes && upRes.error) || "تعذر الرفع إلى السحابة";
+                            if (statusEl) statusEl.textContent = "⚠️ فشل الرفع السحابي: " + errMsg;
+                            notify("⚠️ فشل رفع الصوت للسحابة: " + errMsg, "error");
+                        }
+                    } finally {
+                        this.disabled = false;
+                    }
+                });
                 document.getElementById("btn-existing-audio-trim").addEventListener("click", function() {
                     loadAudioUrlForTrim(mediaEditorState.existingAudioSrc);
                 });
                 document.getElementById("btn-existing-audio-delete").addEventListener("click", async function() {
                     var editId = document.getElementById("edit-lesson-id").value;
                     var srcLesson = editId ? state.data.lessons.find(function(l) { return l.id === editId; }) : null;
-                    if (!srcLesson || !srcLesson.audioRef) return;
+                    var effAudioRef = getLessonEffectiveAudioRef(srcLesson);
+                    if (!srcLesson || !effAudioRef) return;
                     var ok = await showDialog({
                         title: "حذف صوت الدرس",
                         message: "هل تريد حذف الملف الصوتي المرفق بدرس «" + srcLesson.title + "»؟",
@@ -11168,7 +12112,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         confirmText: "نعم، حذف الصوت"
                     });
                     if (!ok) return;
+                    var oldAudioRef = srcLesson.audioRef || "";
                     srcLesson.audioRef = "";
+                    srcLesson.customAudioOverride = false;
+                    srcLesson.audioDisabled = !!getBuiltinLessonAudioEntry(srcLesson);
+                    if (oldAudioRef) MediaDB.deleteFromCloud(oldAudioRef);
                     mediaEditorState.removeExistingAudio = true;
                     mediaEditorState.trimmedAudioDataUrl = "";
                     mediaEditorState.existingAudioSrc = "";
@@ -11187,11 +12135,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var targetId = document.getElementById("existing-audio-move-target").value;
                     var srcLesson = editId ? state.data.lessons.find(function(l) { return l.id === editId; }) : null;
                     var dstLesson = targetId ? state.data.lessons.find(function(l) { return l.id === targetId; }) : null;
-                    if (!srcLesson || !srcLesson.audioRef || !dstLesson) {
+                    var effSrcRef = getLessonEffectiveAudioRef(srcLesson);
+                    if (!srcLesson || !effSrcRef || !dstLesson) {
                         notify("اختر درساً صحيحاً لنقل الصوت إليه.", "error");
                         return;
                     }
-                    if (dstLesson.audioRef) {
+                    if (getLessonEffectiveAudioRef(dstLesson)) {
                         var repOk = await showDialog({
                             title: "استبدال صوت الدرس المستهدف",
                             message: "الدرس «" + dstLesson.title + "» يحتوي على صوت بالفعل. هل تريد استبداله بهذا الصوت ونقله إليه؟",
@@ -11200,13 +12149,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         });
                         if (!repOk) return;
                     }
-                    var movedRef = srcLesson.audioRef;
+                    var oldSrcRef = effSrcRef;
+                    var movedRef = oldSrcRef;
                     if (movedRef.startsWith("idb:")) {
                         var rawAudio = await MediaDB.get(movedRef);
-                        if (rawAudio) movedRef = await MediaDB.save(dstLesson.id + "_audio", rawAudio);
+                        if (rawAudio) {
+                            movedRef = await MediaDB.save(dstLesson.id + "_audio", rawAudio);
+                            if (movedRef !== oldSrcRef) MediaDB.deleteFromCloud(oldSrcRef);
+                        }
                     }
                     dstLesson.audioRef = movedRef;
+                    dstLesson.customAudioOverride = true;
+                    dstLesson.audioDisabled = false;
                     srcLesson.audioRef = "";
+                    srcLesson.customAudioOverride = false;
+                    srcLesson.audioDisabled = !!getBuiltinLessonAudioEntry(srcLesson);
                     mediaEditorState.removeExistingAudio = true;
                     mediaEditorState.trimmedAudioDataUrl = "";
                     mediaEditorState.existingAudioSrc = "";
@@ -11337,15 +12294,68 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         return;
                     }
 
-                    var matnPdfRef = matnPdfFile ? await MediaDB.save(id + "_matn_pdf", await readFileAsDataURL(matnPdfFile)) : (document.getElementById("lesson-url-matn-pdf").value.trim() || (existing ? (existing.matnPdfRef || "") : ""));
-                    var pdfRef = pdfFile ? await MediaDB.save(id + "_pdf", await readFileAsDataURL(pdfFile)) : (document.getElementById("lesson-url-pdf").value.trim() || (existing ? existing.pdfRef : ""));
-                    var audioRef = mediaEditorState.trimmedAudioDataUrl
-                        ? await MediaDB.save(id + "_audio", mediaEditorState.trimmedAudioDataUrl)
-                        : (audioFile ? await MediaDB.save(id + "_audio", await readFileAsDataURL(audioFile)) : (document.getElementById("lesson-url-audio").value.trim() || (existing && !mediaEditorState.removeExistingAudio ? existing.audioRef : "")));
-                    var videoRef = videoFile ? await MediaDB.save(id + "_video", await readFileAsDataURL(videoFile)) : (document.getElementById("lesson-url-video").value.trim() || (existing ? existing.videoRef : ""));
-                    var imageRef = mediaEditorState.croppedImageDataUrl
-                        ? await MediaDB.save(id + "_image", mediaEditorState.croppedImageDataUrl)
-                        : (imageFile ? await MediaDB.save(id + "_image", await readFileAsDataURL(imageFile)) : (document.getElementById("lesson-url-image").value.trim() || (existing ? existing.imageRef : "")));
+                    var lessonSaveBtn = document.querySelector('#form-save-lesson button[type="submit"]');
+                    var origSaveTxt = lessonSaveBtn ? lessonSaveBtn.textContent : "";
+                    if (lessonSaveBtn && (matnPdfFile || pdfFile || audioFile || videoFile || imageFile || mediaEditorState.trimmedAudioDataUrl || mediaEditorState.croppedImageDataUrl)) {
+                        lessonSaveBtn.disabled = true;
+                        lessonSaveBtn.textContent = "⏳ جاري رفع المرفقات وحفظ الدرس...";
+                    }
+                    var audioCloudSyncRes = null;
+                    try {
+                        var matnPdfRef = matnPdfFile ? await MediaDB.save(id + "_matn_pdf", await readFileAsDataURL(matnPdfFile)) : (document.getElementById("lesson-url-matn-pdf").value.trim() || (existing ? (existing.matnPdfRef || "") : ""));
+                        var pdfRef = pdfFile ? await MediaDB.save(id + "_pdf", await readFileAsDataURL(pdfFile)) : (document.getElementById("lesson-url-pdf").value.trim() || (existing ? existing.pdfRef : ""));
+                        var audioRef = "";
+                        var customAudioOverrideVal = existing ? !!existing.customAudioOverride : false;
+                        var audioDisabledVal = existing ? !!existing.audioDisabled : false;
+                        var urlAudioTyped = document.getElementById("lesson-url-audio").value.trim();
+                        var existingBuiltin = getBuiltinLessonAudioEntry(existing || {
+                            id: id,
+                            book: document.getElementById("lesson-field-book").value,
+                            dayNumber: parseInt(document.getElementById("lesson-field-day").value, 10) || 1
+                        });
+                        if (mediaEditorState.trimmedAudioDataUrl) {
+                            audioRef = await MediaDB.save(id + "_audio", mediaEditorState.trimmedAudioDataUrl);
+                            audioCloudSyncRes = MediaDB.lastCloudSync;
+                            customAudioOverrideVal = true;
+                            audioDisabledVal = false;
+                        } else if (audioFile) {
+                            audioRef = await MediaDB.save(id + "_audio", await readFileAsDataURL(audioFile));
+                            audioCloudSyncRes = MediaDB.lastCloudSync;
+                            customAudioOverrideVal = true;
+                            audioDisabledVal = false;
+                        } else if (urlAudioTyped) {
+                            audioRef = urlAudioTyped;
+                            audioDisabledVal = false;
+                            customAudioOverrideVal = !(existingBuiltin && urlAudioTyped === existingBuiltin.src);
+                        } else if (mediaEditorState.removeExistingAudio) {
+                            audioRef = "";
+                            customAudioOverrideVal = false;
+                            audioDisabledVal = !!existingBuiltin;
+                        } else {
+                            audioRef = existing ? (existing.audioRef || "") : "";
+                            if (audioRef && audioRef.startsWith("idb:") && (!existingBuiltin || customAudioOverrideVal)) {
+                                var existingKey = audioRef.slice(4);
+                                var alreadyInCloud = await MediaDB.hasInCloud(existingKey);
+                                if (!alreadyInCloud) {
+                                    var localExisting = await MediaDB.getLocal(existingKey);
+                                    if (localExisting) {
+                                        var reUp = await MediaDB.uploadToCloud(existingKey, localExisting);
+                                        audioCloudSyncRes = reUp;
+                                        if (reUp && reUp.ok && reUp.ref) audioRef = reUp.ref;
+                                    }
+                                }
+                            }
+                        }
+                        var videoRef = videoFile ? await MediaDB.save(id + "_video", await readFileAsDataURL(videoFile)) : (document.getElementById("lesson-url-video").value.trim() || (existing ? existing.videoRef : ""));
+                        var imageRef = mediaEditorState.croppedImageDataUrl
+                            ? await MediaDB.save(id + "_image", mediaEditorState.croppedImageDataUrl)
+                            : (imageFile ? await MediaDB.save(id + "_image", await readFileAsDataURL(imageFile)) : (document.getElementById("lesson-url-image").value.trim() || (existing ? existing.imageRef : "")));
+                    } finally {
+                        if (lessonSaveBtn) {
+                            lessonSaveBtn.disabled = false;
+                            lessonSaveBtn.textContent = origSaveTxt || "حفظ الدرس";
+                        }
+                    }
 
                     var isNowPublished = document.getElementById("lesson-field-published").checked;
                     var publishedAtVal = existing ? (existing.publishedAt || "") : "";
@@ -11376,6 +12386,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         pdfStartPage: pageStart,
                         pdfEndPage: pageEnd,
                         audioRef: audioRef,
+                        customAudioOverride: customAudioOverrideVal,
+                        audioDisabled: audioDisabledVal,
                         videoRef: videoRef,
                         imageRef: imageRef,
                         views: existing ? (existing.views || []) : [],
@@ -11414,7 +12426,17 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     queueCloudOps([{kind:"school-content",map:"lessons",target:lessonObj.id,record:lessonObj}]);
                     closeModal("modal-lesson-form");
                     renderAdminOverview();
-                    notify("تم حفظ الدرس بنجاح", "success");
+                    if (audioCloudSyncRes && !audioCloudSyncRes.ok) {
+                        if (audioCloudSyncRes.reason === "too_large") {
+                            notify("تم حفظ الدرس، لكن حجم الصوت (" + audioCloudSyncRes.sizeMB + "MB) أكبر من حد السحابة. قصّه أو استخدم رابطاً مباشراً ليصل للطلاب.", "error");
+                        } else {
+                            notify("تم حفظ الدرس محلياً، لكن فشل رفع الصوت للسحابة: " + (audioCloudSyncRes.error || "تحقق من اتصال وصلاحيات Firebase"), "error");
+                        }
+                    } else if (audioCloudSyncRes && audioCloudSyncRes.ok) {
+                        notify("تم حفظ الدرس ورفع الصوت للسحابة ليظهر لجميع الطلاب ✓", "success");
+                    } else {
+                        notify("تم حفظ الدرس بنجاح", "success");
+                    }
                 });
 
                 document.getElementById("form-add-question").addEventListener("submit", function(e) {
@@ -12091,6 +13113,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             notify("⛔ أتمم الواجب الحالي أولاً قبل التنقل بين الكتب!", "error");
                             return;
                         }
+                        var rAudBook = document.getElementById("reader-audio-player");
+                        if (rAudBook) { try { rAudBook.pause(); } catch (_) {} }
                         state.selectedBook = stPickBook.getAttribute("data-st-pick-book");
                         state.selectedStudentWeek = "AUTO";
                         state.activeLessonId = null;
@@ -12326,8 +13350,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                     if (e.target.closest("#btn-go-next-lesson-after-hw")) { switchStudentTab("lessons"); return; }
                     if (e.target.closest("#btn-go-exams-after-hw")) { switchStudentTab("exams"); return; }
+                    var hwFilterBtn = e.target.closest("[data-st-hw-filter]");
+                    if (hwFilterBtn) {
+                        state.studentHwFilter = hwFilterBtn.getAttribute("data-st-hw-filter") || "all";
+                        renderStudentHomeworkList();
+                        return;
+                    }
                     var qNavBtn = e.target.closest("[data-quick-nav-tab]");
-                    if (qNavBtn) { switchStudentTab(qNavBtn.getAttribute("data-quick-nav-tab")); return; }
+                    if (qNavBtn) {
+                        var hwJump = qNavBtn.getAttribute("data-st-hw-jump");
+                        if (hwJump) state.studentHwFilter = hwJump;
+                        switchStudentTab(qNavBtn.getAttribute("data-quick-nav-tab"));
+                        return;
+                    }
                     var fontBtn = e.target.closest("[data-reader-font]");
                     if (fontBtn) { setReaderFontSize(fontBtn.getAttribute("data-reader-font")); return; }
                     if (e.target.closest(".ad-jump-exams-btn")) { switchAdminTab("exams"); return; }
@@ -12460,7 +13495,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             document.getElementById("lesson-pdf-start").value = el.pdfStartPage || 1;
                             document.getElementById("lesson-pdf-end").value = el.pdfEndPage || 1;
                             document.getElementById("lesson-url-pdf").value = (el.pdfRef && !el.pdfRef.startsWith("idb:")) ? el.pdfRef : "";
-                            document.getElementById("lesson-url-audio").value = (el.audioRef && !el.audioRef.startsWith("idb:")) ? el.audioRef : "";
+                            var effElAudio = getLessonEffectiveAudioRef(el);
+                            document.getElementById("lesson-url-audio").value = (effElAudio && !effElAudio.startsWith("idb:") && !effElAudio.startsWith("data:")) ? effElAudio : "";
                             document.getElementById("lesson-url-video").value = (el.videoRef && !el.videoRef.startsWith("idb:")) ? el.videoRef : "";
                             document.getElementById("lesson-url-image").value = (el.imageRef && !el.imageRef.startsWith("idb:")) ? el.imageRef : "";
                             ["lesson-file-matn-pdf", "lesson-file-pdf", "lesson-file-audio", "lesson-file-video", "lesson-file-image"].forEach(function(id) {
@@ -12531,25 +13567,46 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         return;
                     }
 
+                    var cancelExcuseBtn = e.target.closest("[data-cancel-student-excuse]");
+                    if (cancelExcuseBtn) {
+                        if (!state.session || state.session.role !== "admin") return;
+                        var cp = cancelExcuseBtn.getAttribute("data-cancel-student-excuse").split("|");
+                        var foundCancel = resolveStudentEntry(cp[0]);
+                        var stCan = foundCancel && foundCancel.student;
+                        var lesCan = state.data.lessons.find(function(l) { return l.id === cp[1]; });
+                        if (!stCan || !lesCan) return;
+                        var okCancel = await showDialog({
+                            title: "إلغاء التمديد الشخصي",
+                            message: "هل تريد إلغاء التمديد الشخصي للواجب «" + lesCan.title + "» للطالب «" + stCan.name + "» والعودة إلى المهلة الأساسية للواجب؟",
+                            confirmText: "نعم، إلغاء التمديد"
+                        });
+                        if (!okCancel) return;
+                        await cancelStudentHomeworkExtension(cp[0], cp[1]);
+                        return;
+                    }
+
                     var grantExcuseBtn = e.target.closest("[data-grant-student-excuse]");
                     if (grantExcuseBtn) {
                         if (!state.session || state.session.role !== "admin") return;
                         var gp = grantExcuseBtn.getAttribute("data-grant-student-excuse").split("|");
-                        var stEx = state.data.students[emailToKey(gp[0])];
+                        var foundEx = resolveStudentEntry(gp[0]);
+                        var stEx = foundEx && foundEx.student;
                         var selectedLesson = state.data.lessons.find(function(l) { return l.id === gp[1]; });
                         if (!stEx || !selectedLesson || !selectedLesson.published) return;
                         var deadline = getLessonDeadlineInfo(selectedLesson).deadlineMs;
                         var previous = (stEx.excusedDeadlines || {})[selectedLesson.id] || null;
-                        var wasOverdue = deadline <= Date.now();
                         var choice = await showDialog({
-                            title: "تمديد مهلة واجب لطالب واحد",
-                            message: "الطالب: " + stEx.name + " | الواجب: " + selectedLesson.title + "." + (wasOverdue
-                                ? " المهلة الجديدة تبدأ عند الحفظ وتستبدل المهلة الشخصية السابقة."
-                                : " المدة تُضاف إلى نهاية المهلة الحالية."),
+                            title: previous ? "تعديل أو إلغاء تمديد الواجب" : "تمديد مهلة واجب لطالب واحد",
+                            message: "الطالب: " + stEx.name + " | الواجب: " + selectedLesson.title + (previous ? (" | التمديد الحالي ينتهي: " + formatDeadlineYemen(previous)) : "") + ". يُحسب التمديد بالساعات أو الأيام من الوقت الحالي مباشرة، أو يمكنك تحديد تاريخ وساعة محددة (مثل اليوم 9:00 م).",
                             extensionBase: deadline, extensionPrevious: Date.parse(previous || ""), confirmText: "حفظ التمديد"
                         });
                         if (!choice || !state.session || state.session.role !== "admin") return;
-                        stEx = state.data.students[emailToKey(gp[0])];
+                        if (choice.mode === "cancel") {
+                            await cancelStudentHomeworkExtension(gp[0], gp[1]);
+                            return;
+                        }
+                        foundEx = resolveStudentEntry(gp[0]);
+                        stEx = foundEx && foundEx.student;
                         selectedLesson = state.data.lessons.find(function(l) { return l.id === gp[1]; });
                         if (!stEx || !selectedLesson || !selectedLesson.published || (stEx.homeworkResults || {})[gp[1]]) {
                             notify("لا يوجد واجب غير مسلّم لهذا الطالب على هذا الدرس.", "info");
@@ -12566,7 +13623,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         stEx.excusedDeadlines[gp[1]] = until;
                         writeStudentOp(stEx, "deadline", { target: gp[1], at: until, previous: currentPersonal });
                         renderAdminStudentsSection();
-                        renderInspectedStudentModal(stEx.email, "answers");
+                        if (state.inspectedStudentEmail) renderInspectedStudentModal(stEx.email, state.inspectedDetailTab || "answers");
+                        var mqeEl = document.getElementById("master-quick-edit-modal");
+                        if (mqeEl && !mqeEl.classList.contains("hidden-view") && masterQuickEditCtx && masterQuickEditCtx.sKey) {
+                            renderMasterQuickEditBody();
+                        }
                         notify("الموعد الجديد لهذا الطالب فقط: " + formatDeadlineYemen(until) + " بتوقيت اليمن. راجع حالة الحفظ أعلى الموقع.", "info");
                         return;
                     }

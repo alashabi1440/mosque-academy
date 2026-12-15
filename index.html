@@ -1148,17 +1148,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         <!-- 2.4 تبويب متابعة الطلاب وقائمة التحضير اليومي -->
         <section id="ad-panel-students" class="ad-panel hidden-view space-y-4">
-            <!-- طلبات تسجيل الطلاب الجدد بانتظار موافقة المدير -->
-            <div id="admin-pending-students-box" class="hidden-view bg-amber-50/90 rounded-2xl p-4 sm:p-5 shadow-sm border-2 border-amber-300 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-sm sm:text-base font-extrabold text-[#92400E] flex items-center gap-2">
-                        <span>⏳</span><span>طلبات تسجيل بانتظار موافقتك (أول مرة فقط)</span>
-                    </h3>
-                    <span id="admin-pending-students-count" class="px-2.5 py-0.5 rounded-full bg-amber-200 text-[#92400E] text-xs font-extrabold">0</span>
-                </div>
-                <div id="admin-pending-students-list" class="space-y-2"></div>
-            </div>
-
             <!-- شريط التبديل بين قائمة التحضير اليومي وجدول المتابعة الكامل -->
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -8120,7 +8109,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var info=esc(mosqueReviewDayName(date))+" • "+esc(c.title);
                     if(admin)return '<button type="button" data-mr-course="'+esc(c.id)+'" aria-pressed="'+(selected===c.id)+'" class="text-right px-3 py-2 rounded-xl border text-xs font-bold '+(selected===c.id?'bg-[#064E3B] text-white border-[#064E3B]':'bg-white border-slate-200')+'">'+info+'<span class="block opacity-80"><bdi>'+date+'</bdi></span></button>';
                     var rec=mosqueReviewRecord(st,c.book,date);
-                    return '<div class="flex flex-wrap justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200"><span>'+info+' <bdi>'+date+'</bdi></span><b>'+(rec?esc(rec.status)+' • <bdi>'+rec.points+'/2</bdi>':date>today?"لم يحن الموعد":"لم يُسجل")+'</b></div>';
+                    return '<div class="flex flex-wrap justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200"><span>'+info+' <bdi>'+date+'</bdi></span><b>'+(rec?esc(rec.status)+' • <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(rec.points)+' / 2</bdi>':date>today?"لم يحن الموعد":"لم يُسجل")+'</b></div>';
                 }).join("");
                 var head='<div class="flex flex-wrap justify-between items-center gap-2"><h4 class="font-extrabold text-[#064E3B]">تحضير مراجعات الدروس الأسبوعية</h4><span class="text-xs text-slate-600">حضور ٢ • استئذان ١ • غياب ٠</span></div><p class="text-xs text-slate-600">مراجعات مستقلة عن الحصة الأسبوعية الأساسية.</p><div class="flex flex-wrap items-center gap-2 text-xs"><button type="button" data-mr-week="-1" class="px-3 py-2 border rounded-xl bg-white font-bold">الأسبوع السابق</button><bdi>'+start+' – '+mosqueDateShift(start,6)+'</bdi><button type="button" data-mr-week="1" '+(start>=currentWeek?'disabled':'')+' class="px-3 py-2 border rounded-xl bg-white font-bold">الأسبوع التالي</button></div>';
                 var list="";
@@ -8135,7 +8124,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             var status=["حضور","استئذان","غياب"];
                             var normal=["bg-emerald-50 border-emerald-300 text-emerald-800","bg-amber-50 border-amber-300 text-amber-800","bg-red-50 border-red-300 text-red-700"];
                             var active=["bg-emerald-600 text-white border-emerald-700","bg-amber-500 text-white border-amber-600","bg-red-600 text-white border-red-700"];
-                            return '<div class="flex flex-wrap justify-between items-center gap-2 rounded-xl p-2 bg-white border border-slate-200"><div><b>'+esc(s.name)+'</b><p class="text-xs text-slate-600">'+(rec?'درجة المراجعة: <bdi>'+rec.points+'/2</bdi>':"لم يُسجل")+'</p></div><div class="flex flex-wrap gap-1">'+status.map(function(v,i){
+                            return '<div class="flex flex-wrap justify-between items-center gap-2 rounded-xl p-2 bg-white border border-slate-200"><div><b>'+esc(s.name)+'</b><p class="text-xs text-slate-600">'+(rec?'درجة المراجعة: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(rec.points)+' / 2</bdi>':"لم يُسجل")+'</p></div><div class="flex flex-wrap gap-1">'+status.map(function(v,i){
                                 var on=rec&&rec.status===v;
                                 return '<button type="button" data-mr-status="'+v+'" data-mr-student="'+esc(s.email)+'" aria-pressed="'+!!on+'"'+disabled+' class="px-2.5 py-2 rounded-xl border text-xs font-bold '+(on?active[i]:normal[i])+'">'+v+' ('+(2-i)+')</button>';
                             }).join("")+(rec&&!future?'<button type="button" data-mr-status="clear" data-mr-student="'+esc(s.email)+'" class="px-2 py-2 border rounded-xl text-xs">إلغاء</button>':'')+'</div></div>';
@@ -8143,7 +8132,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     }
                 }else{
                     var own=courses.map(function(c){return mosqueReviewRecord(st,c.book,mosqueReviewDateForWeek(c.book,start));}).filter(Boolean);
-                    list='<p class="text-xs font-bold">مجموع درجات المراجعة المسجلة لهذا الأسبوع: <bdi>'+own.reduce(function(n,r){return n+Number(r.points);},0)+'/'+(own.length*2)+'</bdi></p>';
+                    list='<p class="text-xs font-bold">مجموع درجات المراجعة المسجلة لهذا الأسبوع: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(own.reduce(function(n,r){return n+Number(r.points);},0))+' / '+(own.length*2)+'</bdi></p>';
                 }
                 panel.innerHTML=head+'<div class="'+(admin?'grid grid-cols-1 sm:grid-cols-2 gap-2':'space-y-2')+'">'+(rows||'<p class="text-xs text-slate-500">لا توجد مراجعات للكتب المسجل بها في هذا الأسبوع.</p>')+'</div>'+list;
                 panel.onclick=function(e){
@@ -8424,7 +8413,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var reviewRows=ar.filter(function(r){return r.kind==='review';}),reviewPoints=reviewRows.reduce(function(n,r){return n+r.points;},0);
                     var mt=mosqueMatnTotals(matnRows.filter(function(r){return r.book===book;}));
                     if(!ar.length&&!academic.length&&!adj&&!mt.max&&!mosqueEnrollment(book,st))return "";
-                    return '<div class="p-3 rounded-xl border border-slate-200 bg-white space-y-1"><b>'+esc(mosqueBookInfo(book).title||book)+'</b> <span class="text-slate-500">('+ (mosqueMode(book)==="weekly"?"أسبوعي":"يومي")+')</span><p>الحضور <bdi>'+points+'/'+max+'</bdi>'+(mosqueMode(book)==='weekly'?' • منها المراجعة <bdi>'+reviewPoints+'/'+(2*reviewRows.length)+'</bdi>':'')+(mt.max?' • التسميع <bdi>'+mt.points+'/'+mt.max+'</bdi>':'')+' • الواجب <bdi>'+g.hwEarned+'/'+g.hwMaxFull+'</bdi> • الاختبار <bdi>'+formatScoreNum(g.wkEarned+g.moEarned)+'/'+(g.wkMaxFull+g.moMaxFull)+'</bdi> • التعديل <bdi>'+adj+'</bdi></p></div>';
+                    return '<div class="p-3 rounded-xl border border-slate-200 bg-white space-y-1"><b>'+esc(mosqueBookInfo(book).title||book)+'</b> <span class="text-slate-500">('+ (mosqueMode(book)==="weekly"?"أسبوعي":"يومي")+')</span><p>الحضور: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(points)+' / '+formatScoreNum(max)+'</bdi>'+(mosqueMode(book)==='weekly'?' • منها المراجعة: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(reviewPoints)+' / '+(2*reviewRows.length)+'</bdi>':'')+(mt.max?' • التسميع: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(mt.points)+' / '+formatScoreNum(mt.max)+'</bdi>':'')+' • الواجب: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(g.hwEarned)+' / '+formatScoreNum(g.hwMaxFull)+'</bdi> • الاختبار: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(g.wkEarned+g.moEarned)+' / '+formatScoreNum(g.wkMaxFull+g.moMaxFull)+'</bdi> • التعديل: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(adj)+'</bdi></p></div>';
                 }).join("");
                 var groups={};
                 function add(bucket,date,mode,k,earned,max){if(!date)return;var key=mode+"|"+date;var g=bucket[key]||(bucket[key]={date:date,mode:mode,attendance:0,attendanceMax:0,hw:0,hwMax:0,ex:0,exMax:0,matn:0,matnMax:0,adj:0});g[k]+=earned;if(k!=="adj")g[k+"Max"]+=max;}
@@ -8434,10 +8423,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 adjustments.forEach(function(r){add(groups,r.date,mosqueMode(r.book),"adj",r.points,0);});
                 var weeks={};Object.values(groups).forEach(function(g){var w=mosqueWeek(g.date);if(!w)return;var key=g.mode+"|"+w;var t=weeks[key]||(weeks[key]={date:w,mode:g.mode,attendance:0,attendanceMax:0,hw:0,hwMax:0,ex:0,exMax:0,matn:0,matnMax:0,adj:0});["attendance","attendanceMax","hw","hwMax","ex","exMax","matn","matnMax","adj"].forEach(function(k){t[k]+=g[k];});});
                 a.weeks.forEach(function(w){if(w.bonus){var g=weeks["daily|"+w.start];if(g)g.bonus=w.bonus;}});
-                function list(obj){return Object.values(obj).sort(function(x,y){return y.date.localeCompare(x.date);}).map(function(g){return '<li class="py-2 border-b"><bdi>'+g.date+'</bdi> • '+(g.mode==="weekly"?"الدورة الأسبوعية":"الدروس اليومية")+" — حضور "+g.attendance+"/"+g.attendanceMax+"، واجبات "+g.hw+"/"+g.hwMax+"، اختبارات "+formatScoreNum(g.ex)+"/"+g.exMax+(g.matnMax?"، تسميع "+g.matn+"/"+g.matnMax:"")+"، تعديل "+g.adj+(g.bonus?"، مكافأة "+g.bonus:"")+"، المجموع "+formatScoreNum(g.attendance+g.hw+g.ex+g.matn+g.adj+(g.bonus||0))+'</li>';}).join("")||'<li>لا توجد درجات مسجلة لهذه الفترة.</li>';}
-                var notes=adjustments.map(function(r){return '<li class="py-2 border-b"><bdi>'+r.date+'</bdi> • '+esc(r.book)+' • <bdi>'+(r.points>0?"+":"")+r.points+'</bdi> — '+esc(r.reason)+(admin?' <button class="text-red-700 font-bold" data-ma-remove-adjust="'+esc(r.id)+'" data-ma-email="'+esc(st.email)+'">إلغاء التعديل</button>':'')+'</li>';}).join("");
+                function list(obj){return Object.values(obj).sort(function(x,y){return y.date.localeCompare(x.date);}).map(function(g){return '<li class="py-2 border-b"><bdi dir="ltr">'+g.date+'</bdi> • '+(g.mode==="weekly"?"الدورة الأسبوعية":"الدروس اليومية")+' — حضور: <bdi dir="ltr" class="inline-block font-bold">'+formatScoreNum(g.attendance)+' / '+formatScoreNum(g.attendanceMax)+'</bdi>، واجبات: <bdi dir="ltr" class="inline-block font-bold">'+formatScoreNum(g.hw)+' / '+formatScoreNum(g.hwMax)+'</bdi>، اختبارات: <bdi dir="ltr" class="inline-block font-bold">'+formatScoreNum(g.ex)+' / '+formatScoreNum(g.exMax)+'</bdi>'+(g.matnMax?'، تسميع: <bdi dir="ltr" class="inline-block font-bold">'+formatScoreNum(g.matn)+' / '+formatScoreNum(g.matnMax)+'</bdi>':'')+'، تعديل: <bdi dir="ltr">'+formatScoreNum(g.adj)+'</bdi>'+(g.bonus?'، مكافأة: <bdi dir="ltr">+'+formatScoreNum(g.bonus)+'</bdi>':'')+'، المجموع: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(g.attendance+g.hw+g.ex+g.matn+g.adj+(g.bonus||0))+'</bdi></li>';}).join("")||'<li>لا توجد درجات مسجلة لهذه الفترة.</li>';}
+                var notes=adjustments.map(function(r){return '<li class="py-2 border-b"><bdi dir="ltr">'+r.date+'</bdi> • '+esc(r.book)+' • <bdi dir="ltr">'+(r.points>0?"+":"")+r.points+'</bdi> — '+esc(r.reason)+(admin?' <button class="text-red-700 font-bold" data-ma-remove-adjust="'+esc(r.id)+'" data-ma-email="'+esc(st.email)+'">إلغاء التعديل</button>':'')+'</li>';}).join("");
                 var form=admin?'<button type="button" data-ma-adjust="'+esc(st.email)+'" class="px-3 py-2 rounded-xl bg-[#064E3B] text-white font-bold">+ إضافة أو خصم درجات</button>':"";
-                return '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs"><h4 class="font-extrabold text-[#064E3B]">التقرير الشامل حسب المادة والفترة</h4><div class="grid grid-cols-2 gap-2"><div class="p-3 bg-white rounded-xl">درجات الواجبات <strong class="block text-lg"><bdi>'+formatScoreNum(totalHw)+'/'+hwMax+'</bdi></strong></div><div class="p-3 bg-white rounded-xl">درجات الاختبارات <strong class="block text-lg"><bdi>'+formatScoreNum(totalEx)+'/'+exMax+'</bdi></strong></div><div class="p-3 bg-white rounded-xl">درجات تسميع المتون <strong class="block text-lg"><bdi>'+matn.points+'/'+matn.max+'</bdi></strong></div></div>'+bookRows+'<details><summary class="font-bold cursor-pointer">التقرير اليومي</summary><ul>'+list(groups)+'</ul></details><details><summary class="font-bold cursor-pointer">التقرير الأسبوعي (من السبت)</summary><ul>'+list(weeks)+'</ul></details><details open><summary class="font-bold cursor-pointer">الإضافات والخصومات وملاحظاتها</summary>'+form+'<ul>'+ (notes||'<li>لا توجد تعديلات.</li>')+'</ul></details></div>';
+                return '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs"><h4 class="font-extrabold text-[#064E3B]">التقرير الشامل حسب المادة والفترة</h4><div class="grid grid-cols-2 gap-2"><div class="p-3 bg-white rounded-xl">درجات الواجبات <strong class="block text-lg"><bdi dir="ltr" class="inline-block">'+formatScoreNum(totalHw)+' / '+formatScoreNum(hwMax)+'</bdi></strong></div><div class="p-3 bg-white rounded-xl">درجات الاختبارات <strong class="block text-lg"><bdi dir="ltr" class="inline-block">'+formatScoreNum(totalEx)+' / '+formatScoreNum(exMax)+'</bdi></strong></div><div class="p-3 bg-white rounded-xl">درجات تسميع المتون <strong class="block text-lg"><bdi dir="ltr" class="inline-block">'+formatScoreNum(matn.points)+' / '+formatScoreNum(matn.max)+'</bdi></strong></div></div>'+bookRows+'<details><summary class="font-bold cursor-pointer">التقرير اليومي</summary><ul>'+list(groups)+'</ul></details><details><summary class="font-bold cursor-pointer">التقرير الأسبوعي (من السبت)</summary><ul>'+list(weeks)+'</ul></details><details open><summary class="font-bold cursor-pointer">الإضافات والخصومات وملاحظاتها</summary>'+form+'<ul>'+ (notes||'<li>لا توجد تعديلات.</li>')+'</ul></details></div>';
             }
             function mosqueShowEnrollment(book) {
                 if(!state.session||state.session.role!=="admin")return;
@@ -8546,9 +8535,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
             function renderAdminPendingApprovals() {
-                var box = document.getElementById("admin-pending-students-box");
-                var listEl = document.getElementById("admin-pending-students-list");
-                var cntEl = document.getElementById("admin-pending-students-count");
                 var gBanner = document.getElementById("admin-global-pending-banner");
                 var gList = document.getElementById("admin-global-pending-list");
                 var gCnt = document.getElementById("admin-global-pending-count");
@@ -8556,7 +8542,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var pending = Object.values(state.data.students || {}).filter(function(s) {
                     return s && s.approvalStatus === "pending";
                 });
-                if (cntEl) cntEl.textContent = pending.length;
                 if (gCnt) gCnt.textContent = pending.length;
 
                 var cardsHtml = pending.map(function(s) {
@@ -8573,15 +8558,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }).join("");
 
                 if (pending.length === 0) {
-                    if (box) box.classList.add("hidden-view");
-                    if (listEl) listEl.innerHTML = "";
                     if (gBanner) gBanner.classList.add("hidden-view");
                     if (gList) gList.innerHTML = "";
                     return;
-                }
-                if (box && listEl) {
-                    box.classList.remove("hidden-view");
-                    listEl.innerHTML = cardsHtml;
                 }
                 if (gBanner && gList) {
                     gBanner.classList.remove("hidden-view");
@@ -8749,9 +8728,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
             function renderAttendanceScoreBreakdown(score) {
-                var days=score.days.slice().reverse().map(function(d){return '<li>'+esc(d.date)+' • '+esc(mosqueBookTitle(d.book))+(d.kind==='review'?' • مراجعة أسبوعية':'')+' • '+esc(d.status)+' • <bdi>'+d.points+'/'+d.max+'</bdi></li>';}).join("");
-                var weeks=score.weeks.map(function(w){return '<li>من <bdi>'+w.start+'</bdi> • حضور '+w.present+'/'+w.required+' • مكافأة +'+w.bonus+'</li>';}).join("");
-                return '<section class="space-y-1"><h5 class="font-extrabold">الحضور اليومي: '+score.daily+'/'+score.dailyMax+' • حضور الدورات الأسبوعية: '+score.weekly+'/'+score.weeklyMax+' (منها المراجعات: '+score.review+'/'+score.reviewMax+')</h5><ul class="space-y-1 max-h-40 overflow-y-auto">'+(days||'<li>لا يوجد سجل حضور.</li>')+'</ul></section><section class="space-y-1"><h5 class="font-extrabold">مكافأة انتظام الأيام اليومية: +'+score.bonus+'</h5><ul>'+ (weeks||'<li>لا توجد أسابيع مسجلة.</li>')+'</ul></section>';
+                var days=score.days.slice().reverse().map(function(d){return '<li>'+esc(d.date)+' • '+esc(mosqueBookTitle(d.book))+(d.kind==='review'?' • مراجعة أسبوعية':'')+' • '+esc(d.status)+' • <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(d.points)+' / '+formatScoreNum(d.max)+'</bdi></li>';}).join("");
+                var weeks=score.weeks.map(function(w){return '<li>من <bdi dir="ltr">'+w.start+'</bdi> • حضور: <bdi dir="ltr" class="inline-block font-black">'+w.present+' / '+w.required+'</bdi> • مكافأة: <bdi dir="ltr">+'+formatScoreNum(w.bonus)+'</bdi></li>';}).join("");
+                return '<section class="space-y-1"><h5 class="font-extrabold">الحضور اليومي: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(score.daily)+' / '+formatScoreNum(score.dailyMax)+'</bdi> • حضور الدورات الأسبوعية: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(score.weekly)+' / '+formatScoreNum(score.weeklyMax)+'</bdi> (منها المراجعات: <bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(score.review)+' / '+formatScoreNum(score.reviewMax)+'</bdi>)</h5><ul class="space-y-1 max-h-40 overflow-y-auto">'+(days||'<li>لا يوجد سجل حضور.</li>')+'</ul></section><section class="space-y-1"><h5 class="font-extrabold">مكافأة انتظام الأيام اليومية: <bdi dir="ltr">+'+formatScoreNum(score.bonus)+'</bdi></h5><ul>'+ (weeks||'<li>لا توجد أسابيع مسجلة.</li>')+'</ul></section>';
             }
 
             function mosquePreviousRollcallList() {
@@ -8767,7 +8746,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var rec=(st.courseAttendance||{})[mosqueAttendanceKey(book,date)];
                     var legacy=!rec&&mosqueMode(book)==="daily"&&book===mosqueBookList().find(function(b){return mosqueMode(b)==="daily";})?dailyAttendanceRecords(st).find(function(d){return d.iso===date;}):null;
                     var selected=rec?rec.status:legacy?legacy.status:"", disabled=valid?"":" disabled";
-                    return '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2"><div><p class="text-sm font-extrabold">'+(i+1)+'. '+esc(st.name)+'</p><p class="text-xs text-slate-600">بداية الحساب: '+esc(mosqueStart(book,st)||"أول تحضير")+' • درجة الحصة: '+(rec?rec.points+'/2':legacy?legacy.points+'/1 (سجل سابق)':'لم تُسجّل')+'</p></div><div class="flex flex-wrap gap-1">'+["حضور","استئذان","غياب"].map(function(k,i){return '<button type="button"'+disabled+' data-ma-att="'+esc(k)+'" data-ma-email="'+esc(st.email)+'" class="px-2.5 py-2 border rounded-xl font-bold text-xs '+(selected===k?['bg-emerald-600 border-emerald-700 text-white','bg-amber-500 border-amber-600 text-white','bg-red-600 border-red-700 text-white'][i]:['bg-emerald-50 border-emerald-300 text-emerald-800','bg-amber-50 border-amber-300 text-amber-800','bg-red-50 border-red-300 text-red-700'][i])+'" aria-pressed="'+(selected===k)+'">'+k+' ('+(2-i)+')</button>';}).join("")+(rec?'<button type="button" data-ma-att="clear" data-ma-email="'+esc(st.email)+'" class="px-2 py-2 border rounded-xl text-xs">إلغاء</button>':'')+'<button type="button" data-ma-student-books="'+esc(st.email)+'" class="px-2.5 py-2 bg-emerald-100 text-[#064E3B] rounded-xl text-xs font-bold">تسجيل في كتاب</button><button type="button" data-inspect-student="'+esc(st.email)+'" class="px-2.5 py-2 border rounded-xl text-xs font-bold">ملف</button>'+(mosqueBookInfo(book).attendanceOnly?'':'<button type="button" data-ma-pay="'+esc(st.email)+'" class="px-2.5 py-2 rounded-xl bg-amber-100 text-xs font-bold">الدفع</button>')+'</div></div>';
+                    return '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2"><div><p class="text-sm font-extrabold">'+(i+1)+'. '+esc(st.name)+'</p><p class="text-xs text-slate-600">بداية الحساب: '+esc(mosqueStart(book,st)||"أول تحضير")+' • درجة الحصة: '+(rec?'<bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(rec.points)+' / 2</bdi>':legacy?'<bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(legacy.points)+' / 1</bdi> (سجل سابق)':'لم تُسجّل')+'</p></div><div class="flex flex-wrap gap-1">'+["حضور","استئذان","غياب"].map(function(k,i){return '<button type="button"'+disabled+' data-ma-att="'+esc(k)+'" data-ma-email="'+esc(st.email)+'" class="px-2.5 py-2 border rounded-xl font-bold text-xs '+(selected===k?['bg-emerald-600 border-emerald-700 text-white','bg-amber-500 border-amber-600 text-white','bg-red-600 border-red-700 text-white'][i]:['bg-emerald-50 border-emerald-300 text-emerald-800','bg-amber-50 border-amber-300 text-amber-800','bg-red-50 border-red-300 text-red-700'][i])+'" aria-pressed="'+(selected===k)+'">'+k+' ('+(2-i)+')</button>';}).join("")+(rec?'<button type="button" data-ma-att="clear" data-ma-email="'+esc(st.email)+'" class="px-2 py-2 border rounded-xl text-xs">إلغاء</button>':'')+'<button type="button" data-ma-student-books="'+esc(st.email)+'" class="px-2.5 py-2 bg-emerald-100 text-[#064E3B] rounded-xl text-xs font-bold">تسجيل في كتاب</button><button type="button" data-inspect-student="'+esc(st.email)+'" class="px-2.5 py-2 border rounded-xl text-xs font-bold">ملف</button>'+(mosqueBookInfo(book).attendanceOnly?'':'<button type="button" data-ma-pay="'+esc(st.email)+'" class="px-2.5 py-2 rounded-xl bg-amber-100 text-xs font-bold">الدفع</button>')+'</div></div>';
                 }).join("")||'<p class="text-slate-400 text-center py-6">لا يوجد طلاب لهذه المادة. اختر الطلاب من الزر أعلاه.</p>';
             }
 
@@ -8825,7 +8804,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var sKey=getStudentStorageKey(st);
                 var badgeCls = score===null ? 'bg-slate-100 text-slate-600' : (score>0 ? 'bg-teal-50 text-teal-900 border border-teal-200' : 'bg-red-50 text-red-700 border border-red-200');
                 var html='<div class="mosque-roll-matn flex flex-wrap gap-1.5 items-center" aria-label="تسميع المقرر">' +
-                    '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-extrabold '+badgeCls+'">' + svgIcon("mic","w-3 h-3 shrink-0") + ' التسميع: '+(score===null?'لم يُرصد':'<bdi dir="ltr">'+score+'/'+old.max+'</bdi>')+'</span>';
+                    '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-extrabold '+badgeCls+'">' + svgIcon("mic","w-3 h-3 shrink-0") + ' التسميع: '+(score===null?'لم يُرصد':'<bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(score)+' / '+formatScoreNum(old.max)+'</bdi>')+'</span>';
                 html+='<button type="button" data-roll-matn="'+max+'" data-roll-matn-email="'+esc(st.email)+'"'+dis+' aria-pressed="'+(score===max)+'" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold cursor-pointer '+(score===max?'bg-[#064E3B] text-white border-[#064E3B]':'bg-white hover:bg-emerald-50 text-[#064E3B] border-emerald-300')+'">سمّع ('+max+')</button>';
                 html+='<button type="button" data-roll-matn="0" data-roll-matn-email="'+esc(st.email)+'"'+dis+' aria-pressed="'+(score===0)+'" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold cursor-pointer '+(score===0?'bg-red-600 text-white border-red-700':'bg-white hover:bg-red-50 text-red-700 border-red-200')+'">لم يسمّع</button>';
                 if(max>1)html+='<button type="button" data-mqe-kind="matn" data-mqe-student="'+esc(sKey)+'" data-mqe-book="'+esc(book)+'"'+(enabled?'':' disabled')+' class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">جزئي</button>';
@@ -8836,7 +8815,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var g=getStudentGeneralScore(st),a=g.attendance||{},m=g.matn||{};
                 var homework=mosqueBookList().reduce(function(n,book){return n+(Number(getBookCourseScoreSummary(st,book).hwDoneCount)||0);},0);
                 var present=(a.days||[]).filter(function(row){return row.status==="حضور";}).length;
-                function score(n,max){return "<bdi>"+formatScoreNum(n)+"/"+formatScoreNum(max)+"</bdi>";}
+                function score(n,max){return '<bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(n)+' / '+formatScoreNum(max)+'</bdi>';}
                 return '<div class="text-[11px] text-slate-600 leading-relaxed flex flex-wrap gap-x-3 gap-y-1 pt-1" aria-label="إجمالي مؤشرات الطالب">'+
                     '<span>الدرجات: <b>'+score(g.earned,g.max)+'</b></span>'+
                     '<span>التسميع: <b>'+score(m.points,m.max)+'</b></span>'+
@@ -8900,7 +8879,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var legacy=!rec&&kind==="regular"&&!weekly&&book===mosqueBookList().find(function(b){return mosqueMode(b)==="daily";})?dailyAttendanceRecords(st).find(function(d){return d.iso===date;}):null;
                     var selected=rec?rec.status:legacy?legacy.status:"", enabled=valid&&mosqueRollEligible(st,book,date,kind);
                     var points=rec?Number(rec.points):0;
-                    var info=rec?(points+' من '+Number(rec.max??max)):legacy?(legacy.points+' من 1 (سابق)'):'لم يُرصد';
+                    var maxPts=rec?Number(rec.max??max):max;
+                    var infoHtml=rec
+                        ? '<bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(points)+' / '+formatScoreNum(maxPts)+'</bdi>'
+                        : legacy
+                            ? '<bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(legacy.points)+' / 1</bdi> <span class="text-slate-400">(سابق)</span>'
+                            : '<span class="text-slate-400">لم يُرصد</span>';
                     var sKey=getStudentStorageKey(st);
                     var matnHtml=mosqueRollMatnRow(st,book,date,mc,enabled);
                     return '<div class="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 shadow-xs space-y-2.5 transition-colors">' +
@@ -8909,7 +8893,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                                 '<span class="w-6 h-6 rounded-full bg-[#064E3B] text-white text-[11px] font-black flex items-center justify-center shrink-0">'+(i+1)+'</span>' +
                                 '<div class="min-w-0">' +
                                     '<p class="text-sm sm:text-base font-black text-slate-900 truncate">'+esc(st.name)+'</p>' +
-                                    '<p class="text-[11px] font-bold text-slate-500">درجة الحصة: <strong class="text-[#064E3B]"><bdi dir="ltr">'+info+'</bdi></strong></p>' +
+                                    '<p class="text-[11px] font-bold text-slate-500">درجة الحصة: <strong class="text-[#064E3B]">'+infoHtml+'</strong></p>' +
                                 '</div>' +
                             '</div>' +
                             '<div class="flex flex-wrap items-center gap-1.5">' +
@@ -9269,7 +9253,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                                 '</select></label>' +
                             '</div>' +
                             '<div class="p-3 rounded-xl bg-teal-50 border border-teal-200 space-y-2.5">' +
-                                '<p class="text-xs font-extrabold text-teal-950">الحالة الحالية (' + esc(md) + '): <strong>' + (curM ? ('سمّع • ' + curM.points + ' من ' + curM.max) : 'لم يُسجّل تسميع لهذا اليوم') + '</strong></p>' +
+                                '<p class="text-xs font-extrabold text-teal-950">الحالة الحالية (' + esc(md) + '): <strong>' + (curM ? ('سمّع • <bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(curM.points) + ' / ' + formatScoreNum(curM.max) + '</bdi>') : 'لم يُسجّل تسميع لهذا اليوم') + '</strong></p>' +
                                 '<div class="flex flex-wrap gap-2">' +
                                     '<button type="button" data-mqe-matn="' + maxM + '" class="btn-tap px-3.5 py-2 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white text-xs font-black cursor-pointer">✓ سمّع المقرر (' + maxM + '/' + maxM + ')</button>' +
                                     '<button type="button" data-mqe-matn="0" class="btn-tap px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black cursor-pointer">✗ لم يسمّع (0)</button>' +
@@ -9527,7 +9511,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
                         function mosqueDetailDate(d){return mosqueDateValid(d)?'<bdi>'+esc(d)+'</bdi> • '+esc(getHijriDateFormatted(d)):esc(d||"بدون تاريخ");}
-            function mosqueDetailCard(label,value,sub){return '<div class="p-3 bg-white rounded-xl border border-slate-200"><span class="block text-xs text-slate-600 font-bold">'+esc(label)+'</span><strong class="text-lg text-[#064E3B] block"><bdi>'+esc(String(value))+'</bdi></strong>'+(sub?'<p class="text-[11px] text-slate-600">'+esc(sub)+'</p>':'')+'</div>';}
+            function mosqueDetailCard(label,value,sub){return '<div class="p-3 bg-white rounded-xl border border-slate-200"><span class="block text-xs text-slate-600 font-bold">'+esc(label)+'</span><strong class="text-lg text-[#064E3B] block"><bdi dir="ltr" class="inline-block">'+esc(String(value))+'</bdi></strong>'+(sub?'<p class="text-[11px] text-slate-600">'+esc(sub)+'</p>':'')+'</div>';}
             function mosqueDetailRows(st,kind){
                 var general=getStudentGeneralScore(st), a=general.attendance, ar=a.days||[], mt=mosqueMatnGrades(st), academic=[];
                 mosqueBookList().forEach(function(book){academic=academic.concat(mosqueAcademic(st,book));});
@@ -9540,7 +9524,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     return '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">'+mosqueDetailCard("الدرجة الصافية الإجمالية",formatScoreNum(general.earned)+" / "+formatScoreNum(general.max))+mosqueDetailCard("النسبة الإجمالية",general.percentage+"%")+mosqueDetailCard("تقدم الدروس",progress+"%","من الدروس المتاحة")+mosqueDetailCard("الواجبات المسلّمة",g.hwDoneCount+" / "+academic.filter(function(r){return r.kind==="hw";}).length)+mosqueDetailCard("درجة الواجبات",formatScoreNum(g.hwEarned)+" / "+formatScoreNum(g.hwMaxFull))+mosqueDetailCard("درجة الاختبارات",formatScoreNum(g.wkEarned+g.moEarned)+" / "+formatScoreNum(g.wkMaxFull+g.moMaxFull))+mosqueDetailCard("التفريط",missed)+mosqueDetailCard("أيام الغياب",distinctAbsent,"الحصص الغائبة: "+absent.length)+mosqueDetailCard("الحضور / الاستئذان / الغياب",present.length+" / "+excused.length+" / "+absent.length,"عدد الحصص المسجلة")+mosqueDetailCard("درجة الحضور",formatScoreNum(a.daily+a.weekly)+" / "+formatScoreNum(a.dailyMax+a.weeklyMax),"المكافأة: "+formatScoreNum(a.bonus))+mosqueDetailCard("درجة التسميع",formatScoreNum(general.matn.points)+" / "+formatScoreNum(general.matn.max))+mosqueDetailCard("الزيادة / الخصم",formatScoreNum(general.adjusted))+mosqueDetailCard("الدروس المكتملة",Object.keys(st.completedLessons||{}).length)+'</div><button type="button" data-ma-adjust="'+esc(st.email)+'" class="btn-tap px-4 py-2 rounded-xl bg-[#064E3B] text-white font-bold">+ إضافة أو خصم درجات</button><p class="text-xs text-slate-500">التفاصيل مرتبة في التبويبات أعلاه.</p>';
                 }
                 var empty='<p class="py-6 text-center text-slate-400 text-xs">لا توجد سجلات بعد.</p>';
-                var line=function(title,desc,score){return '<div class="p-3 rounded-xl border border-slate-200 bg-white flex flex-wrap justify-between items-center gap-2"><div class="min-w-0"><strong class="text-sm">'+esc(title)+'</strong><p class="text-xs text-slate-500">'+desc+'</p></div><strong class="text-[#064E3B] text-sm"><bdi>'+esc(String(score))+'</bdi></strong></div>';};
+                var line=function(title,desc,score){return '<div class="p-3 rounded-xl border border-slate-200 bg-white flex flex-wrap justify-between items-center gap-2"><div class="min-w-0"><strong class="text-sm">'+esc(title)+'</strong><p class="text-xs text-slate-500">'+desc+'</p></div><strong class="text-[#064E3B] text-sm"><bdi dir="ltr" class="inline-block">'+esc(String(score))+'</bdi></strong></div>';};
                 if(kind==="attendance")return '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">'+mosqueDetailCard("حاضر",present.length)+mosqueDetailCard("غائب",absent.length)+mosqueDetailCard("مستأذن",excused.length)+'</div>'+renderAttendanceScoreBreakdown(a)+'<div class="space-y-2">'+(ar.slice().reverse().map(function(r){return line(mosqueBookTitle(r.book||"الحضور السابق")+" — "+r.status,mosqueDetailDate(r.iso||r.date)+(r.kind==="review"?" • مراجعة":""),formatScoreNum(r.points)+" / "+formatScoreNum(r.max));}).join("")||empty)+'</div>';
                 if(kind==="matn")return mosqueDetailCard("درجات التسميع",formatScoreNum(general.matn.points)+" / "+formatScoreNum(general.matn.max))+'<div class="space-y-2">'+(mt.slice().sort(function(x,y){return y.date.localeCompare(x.date);}).map(function(r){return line(mosqueBookTitle(r.book),mosqueDetailDate(r.date)+" • "+esc(r.kind==="gather"?"الجمع الأسبوعي":r.kind==="weekly"?"الدرس الأسبوعي":"التسميع اليومي"),formatScoreNum(r.points)+" / "+formatScoreNum(r.max));}).join("")||empty)+'</div>';
                 if(kind==="homework"||kind==="exams"){

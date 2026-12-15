@@ -1726,16 +1726,23 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             <span id="audio-trim-duration-label" class="text-[11px] font-bold text-slate-600"></span>
                         </div>
                         <audio id="audio-trim-preview-player" controls class="w-full"></audio>
-                        <div class="grid grid-cols-2 gap-3 text-xs font-bold text-slate-700">
-                            <div>
-                                <label for="audio-trim-start" class="block text-[11px] mb-1">بداية القص (بالثانية):</label>
-                                <input type="number" id="audio-trim-start" min="0" step="1" value="0" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bold text-slate-700">
+                            <div class="space-y-1">
+                                <label for="audio-trim-start" class="block text-[11px]">بداية القص (بالدقائق — مثال 00:00 أو 2:30):</label>
+                                <div class="flex items-center gap-1.5">
+                                    <input type="text" id="audio-trim-start" dir="ltr" inputmode="decimal" value="00:00" placeholder="00:00" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-center">
+                                    <button type="button" id="btn-audio-set-start-now" class="btn-tap px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#064E3B] border border-emerald-200 text-[11px] font-extrabold whitespace-nowrap cursor-pointer" title="تعيين بداية القص عند الموضع الحالي للمشغّل">من هنا</button>
+                                </div>
                             </div>
-                            <div>
-                                <label for="audio-trim-end" class="block text-[11px] mb-1">نهاية القص (بالثانية):</label>
-                                <input type="number" id="audio-trim-end" min="1" step="1" value="10" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold">
+                            <div class="space-y-1">
+                                <label for="audio-trim-end" class="block text-[11px]">نهاية القص (بالدقائق — مثال 10:00 أو 10):</label>
+                                <div class="flex items-center gap-1.5">
+                                    <input type="text" id="audio-trim-end" dir="ltr" inputmode="decimal" value="01:00" placeholder="05:00" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-center">
+                                    <button type="button" id="btn-audio-set-end-now" class="btn-tap px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-200 text-[11px] font-extrabold whitespace-nowrap cursor-pointer" title="تعيين نهاية القص عند الموضع الحالي للمشغّل">إلى هنا</button>
+                                </div>
                             </div>
                         </div>
+                        <p class="text-[11px] text-slate-500 font-bold">يمكنك الكتابة بصيغة الدقائق والثواني (مثل <bdi dir="ltr">02:30</bdi>) أو رقم الدقائق مباشرة (مثل <bdi dir="ltr">5</bdi> أو <bdi dir="ltr">2.5</bdi>).</p>
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" id="btn-preview-audio-trim" class="btn-tap px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">▶ تشغيل الجزء المحدد</button>
                             <button type="button" id="btn-apply-audio-trim" class="btn-tap px-3.5 py-1.5 rounded-xl bg-[#B45309] text-white text-xs font-extrabold cursor-pointer">✂️ اعتماد قص الصوت</button>
@@ -10369,6 +10376,33 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 return "data:audio/wav;base64," + btoa(binary);
             }
 
+            function formatAudioTimeMinSec(totalSec) {
+                var sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+                var h = Math.floor(sec / 3600);
+                var m = Math.floor((sec % 3600) / 60);
+                var s = sec % 60;
+                var pad = function(n) { return (n < 10 ? "0" : "") + n; };
+                return h > 0 ? (h + ":" + pad(m) + ":" + pad(s)) : (pad(m) + ":" + pad(s));
+            }
+
+            function parseAudioMinutesInput(raw) {
+                var str = String(raw == null ? "" : raw).trim()
+                    .replace(/[\u0660-\u0669]/g, function(ch) { return String(ch.charCodeAt(0) - 0x0660); })
+                    .replace(/[\u06F0-\u06F9]/g, function(ch) { return String(ch.charCodeAt(0) - 0x06F0); })
+                    .replace(/[،,]/g, ".");
+                if (!str) return NaN;
+                if (str.indexOf(":") !== -1) {
+                    var parts = str.split(":").map(function(p) { return Number(p.trim()); });
+                    if (parts.some(function(n) { return !Number.isFinite(n) || n < 0; })) return NaN;
+                    if (parts.length === 2) return parts[0] * 60 + parts[1];
+                    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+                    return NaN;
+                }
+                var mins = Number(str);
+                if (!Number.isFinite(mins) || mins < 0) return NaN;
+                return mins * 60;
+            }
+
             async function loadAdminAudioForTrim(file) {
                 if (!file) return;
                 mediaEditorState.trimmedAudioDataUrl = "";
@@ -10384,11 +10418,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var decoded = await ctx.decodeAudioData(arrBuf);
                     mediaEditorState.origAudioBuffer = decoded;
                     var dur = Math.floor(decoded.duration);
-                    document.getElementById("audio-trim-duration-label").textContent = "المدة الكلية: " + dur + " ثانية";
-                    document.getElementById("audio-trim-start").value = 0;
-                    document.getElementById("audio-trim-start").max = Math.max(0, dur - 1);
-                    document.getElementById("audio-trim-end").value = dur;
-                    document.getElementById("audio-trim-end").max = dur;
+                    document.getElementById("audio-trim-duration-label").innerHTML = 'المدة الكلية: <bdi dir="ltr" class="inline-block font-black">' + formatAudioTimeMinSec(dur) + '</bdi> دقيقة';
+                    document.getElementById("audio-trim-start").value = "00:00";
+                    document.getElementById("audio-trim-end").value = formatAudioTimeMinSec(dur);
                     if (ctx.close) ctx.close();
                 } catch (e) { notify("تم تحميل الصوت، لكن المتصفح لا يدعم قص هذا النوع.", "info"); }
             }
@@ -10396,8 +10428,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function applyAudioTrim() {
                 var buf = mediaEditorState.origAudioBuffer;
                 if (!buf) { notify("اختر ملفاً صوتياً أولاً", "error"); return; }
-                var startSec = Math.max(0, Number(document.getElementById("audio-trim-start").value) || 0);
-                var endSec = Math.min(buf.duration, Number(document.getElementById("audio-trim-end").value) || buf.duration);
+                var rawStart = parseAudioMinutesInput(document.getElementById("audio-trim-start").value);
+                var rawEnd = parseAudioMinutesInput(document.getElementById("audio-trim-end").value);
+                if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd)) {
+                    notify("أدخل بداية ونهاية القص بالدقائق بشكل صحيح (مثال: 01:30 أو 5)", "error");
+                    return;
+                }
+                var startSec = Math.max(0, rawStart);
+                var endSec = Math.min(buf.duration, rawEnd);
                 if (endSec <= startSec) { notify("نهاية القص يجب أن تكون أكبر من البداية", "error"); return; }
                 var sampleRate = buf.sampleRate, startFrame = Math.floor(startSec * sampleRate), endFrame = Math.floor(endSec * sampleRate);
                 var AudioCtx = window.AudioContext || window.webkitAudioContext, ctx = new AudioCtx();
@@ -10405,7 +10443,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 for (var ch = 0; ch < buf.numberOfChannels; ch++) trimmed.copyToChannel(buf.getChannelData(ch).subarray(startFrame, endFrame), ch);
                 mediaEditorState.trimmedAudioDataUrl = audioBufferToWavDataUrl(trimmed);
                 document.getElementById("audio-trim-preview-player").src = mediaEditorState.trimmedAudioDataUrl;
-                document.getElementById("audio-trim-status").textContent = "تم اعتماد القص ✓ (" + Math.round(endSec - startSec) + " ثانية)";
+                document.getElementById("audio-trim-status").innerHTML = 'تم اعتماد القص ✓ (<bdi dir="ltr" class="inline-block">' + formatAudioTimeMinSec(startSec) + ' → ' + formatAudioTimeMinSec(endSec) + '</bdi> • المدة: <bdi dir="ltr" class="inline-block">' + formatAudioTimeMinSec(endSec - startSec) + '</bdi> دقيقة)';
                 if (ctx.close) ctx.close();
                 notify("تم قص الصوت بنجاح!", "success");
             }
@@ -10862,10 +10900,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 document.getElementById("lesson-file-audio").addEventListener("change", function(e) {
                     if (e.target.files && e.target.files[0]) loadAdminAudioForTrim(e.target.files[0]);
                 });
+                document.getElementById("btn-audio-set-start-now").addEventListener("click", function() {
+                    var player = document.getElementById("audio-trim-preview-player");
+                    document.getElementById("audio-trim-start").value = formatAudioTimeMinSec(player.currentTime || 0);
+                });
+                document.getElementById("btn-audio-set-end-now").addEventListener("click", function() {
+                    var player = document.getElementById("audio-trim-preview-player");
+                    document.getElementById("audio-trim-end").value = formatAudioTimeMinSec(player.currentTime || 0);
+                });
                 document.getElementById("btn-preview-audio-trim").addEventListener("click", function() {
                     var player = document.getElementById("audio-trim-preview-player");
-                    var startSec = Math.max(0, Number(document.getElementById("audio-trim-start").value) || 0);
-                    var endSec = Number(document.getElementById("audio-trim-end").value) || 0;
+                    var startSec = parseAudioMinutesInput(document.getElementById("audio-trim-start").value);
+                    var endSec = parseAudioMinutesInput(document.getElementById("audio-trim-end").value);
+                    if (!Number.isFinite(startSec)) startSec = 0;
+                    if (!Number.isFinite(endSec)) endSec = 0;
+                    startSec = Math.max(0, startSec);
                     if (mediaEditorState.audioPreviewTimer) clearTimeout(mediaEditorState.audioPreviewTimer);
                     player.currentTime = startSec;
                     player.play().catch(function() {});

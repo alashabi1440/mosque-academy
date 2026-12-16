@@ -289,6 +289,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
         .mosque-date-face{position:absolute;left:.45rem;right:1.65rem;top:50%;transform:translateY(-50%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;color:#334155;font-size:.75rem;line-height:1.4;text-align:left;}
         .mosque-date-face[data-empty="true"]{color:#64748b;text-align:center;}
         .mosque-date-wrap:focus-within>.mosque-date-face{visibility:hidden;}
+        .sticky-portal-nav {
+            position: sticky;
+            top: calc(var(--main-navbar-h, 118px) + 6px);
+            z-index: 35;
+            backdrop-filter: blur(8px);
+            background-color: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09);
+        }
         @media print {
             body * {
                 visibility: hidden;
@@ -341,18 +349,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
             </div>
 
             <!-- شريط التاريخ والوقت المباشر الثابت تحت اسم المسجد في جميع الصفحات -->
-            <div id="header-live-datetime-box" class="bg-black/25 border border-amber-400/45 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm shadow-inner">
-                <div class="flex flex-wrap items-center gap-2 sm:gap-3 font-extrabold text-amber-100">
-                    <span class="inline-flex items-center gap-1.5 text-[#FBBF24]">
+            <div id="header-live-datetime-box" class="bg-black/25 border border-amber-400/45 rounded-xl px-2.5 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[11px] sm:text-sm shadow-inner max-w-full overflow-hidden">
+                <div class="flex flex-wrap items-center gap-x-1.5 sm:gap-x-3 gap-y-0.5 font-extrabold text-amber-100 min-w-0">
+                    <span class="inline-flex items-center gap-1.5 text-[#FBBF24] shrink-0">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18"/></svg>
                         <span id="header-live-day">اليوم</span>
                     </span>
                     <span class="text-white/35">•</span>
                     <span id="header-live-hijri" class="text-emerald-100 font-bold">--</span>
                     <span class="text-white/35">•</span>
-                    <span id="header-live-greg" class="text-white/90 font-bold" dir="ltr">--</span>
+                    <span id="header-live-greg" class="text-white/90 font-bold shrink-0" dir="ltr">--</span>
                 </div>
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#D97706]/30 border border-amber-300/40 font-black text-white tabular-nums" dir="ltr">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#D97706]/30 border border-amber-300/40 font-black text-white tabular-nums shrink-0" dir="ltr">
                     <svg class="w-4 h-4 text-[#FBBF24] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/></svg>
                     <span id="header-live-time">--:--:--</span>
                 </div>
@@ -555,8 +563,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
             <div id="student-book-tabs" class="h-scroll-tabs gap-2 pb-0.5"></div>
         </div>
 
-        <!-- التبويبات الرئيسية للطالب على الشاشات الكبيرة (صف واحد أفقي واضح ومُبرز) -->
-        <nav class="hidden md:grid bg-white p-2 rounded-2xl shadow-sm border-2 border-slate-200 grid-cols-4 gap-2">
+        <!-- التبويبات الرئيسية للطالب على الشاشات الكبيرة (صف واحد أفقي واضح ومُبرز وثابت عند التمرير) -->
+        <nav id="student-top-nav" class="hidden md:grid sticky-portal-nav p-2 rounded-2xl border-2 border-slate-200 grid-cols-4 gap-2">
             <button type="button" data-st-tab="lessons" class="st-tab-btn btn-tap py-3.5 px-3 rounded-xl font-extrabold text-sm sm:text-base bg-[#064E3B] text-white cursor-pointer flex items-center justify-center gap-2 shadow-sm">
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                 <span>الدروس العلمية</span>
@@ -917,8 +925,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
     <!-- ===================================================================== -->
     <main id="view-admin-portal" class="hidden-view flex-1 max-w-6xl w-full mx-auto px-4 pt-5 pb-24 md:pb-8 space-y-5">
 
-        <!-- شريط تبويبات المدير على الشاشات الكبيرة (صف واحد أفقي أنيق) -->
-        <nav class="hidden md:grid bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 grid-cols-7 gap-1.5">
+        <!-- شريط تبويبات المدير على الشاشات الكبيرة (صف واحد أفقي أنيق وثابت عند التمرير) -->
+        <nav id="admin-top-nav" class="hidden md:grid sticky-portal-nav p-1.5 rounded-2xl border border-slate-200 grid-cols-7 gap-1.5">
             <button type="button" data-ad-tab="overview" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm bg-[#064E3B] text-white cursor-pointer flex items-center justify-center gap-1.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg><span>الرئيسية</span></button>
             <button type="button" data-ad-tab="lessons" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm text-slate-600 hover:bg-slate-100 cursor-pointer flex items-center justify-center gap-1.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg><span>الدروس والكتب</span></button>
             <button type="button" data-ad-tab="exams" class="ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm text-slate-600 hover:bg-slate-100 cursor-pointer flex items-center justify-center gap-1.5"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>الاختبارات</span></button>
@@ -4012,6 +4020,22 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
             }
 
+            function syncMainNavbarHeightVar() {
+                var nav = document.getElementById("main-navbar");
+                if (!nav) return;
+                var h = Math.round(nav.getBoundingClientRect().height || nav.offsetHeight || 118);
+                if (h > 40) document.documentElement.style.setProperty("--main-navbar-h", h + "px");
+            }
+
+            function initStickyPortalNavSync() {
+                syncMainNavbarHeightVar();
+                window.addEventListener("resize", syncMainNavbarHeightVar);
+                var nav = document.getElementById("main-navbar");
+                if (nav && typeof ResizeObserver === "function") {
+                    try { new ResizeObserver(syncMainNavbarHeightVar).observe(nav); } catch (_) {}
+                }
+            }
+
             function openModal(id) {
                 var el = document.getElementById(id);
                 if (el) {
@@ -4218,14 +4242,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var pill = document.getElementById("cloud-status-pill");
                 if (!pill) return;
                 pill.textContent = text;
+                var base = "inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-1 rounded-full cursor-pointer transition-all whitespace-nowrap shrink-0 ";
                 if (tone === "saving") {
-                    pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-500/25 text-sky-100 border border-sky-300/40 cursor-pointer";
+                    pill.className = base + "bg-sky-500/25 text-sky-100 border border-sky-300/40 hover:bg-sky-500/35";
                 } else if (tone === "error") {
-                    pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/30 text-red-100 border border-red-300/50 cursor-pointer";
+                    pill.className = base + "bg-red-500/30 text-red-100 border border-red-300/50 hover:bg-red-500/45";
                 } else if (tone === "local") {
-                    pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-100 border border-amber-400/40 cursor-pointer";
+                    pill.className = base + "bg-amber-500/20 text-amber-100 border border-amber-400/40 hover:bg-amber-500/30";
                 } else {
-                    pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40 cursor-pointer";
+                    pill.className = base + "bg-emerald-500/20 text-emerald-100 border border-emerald-400/40 hover:bg-emerald-500/30";
                 }
                 updateOfflineBanner();
             }
@@ -4901,7 +4926,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var fs = state.fbFS, ref = fs.doc(state.db, "mosque_platform_v7", "global_state");
                 var txPromise = fs.runTransaction(state.db, async function(tx) {
                     var snap = await tx.get(ref);
-                    if (!snap.exists()) throw new Error("missing-school-record");
+                    var docExisted = snap.exists();
+                    if (!docExisted) {
+                        if (state.session && state.session.role === "admin" && state.data) {
+                            var seedPayload = sanitizeCloudValue(copyCloud(state.data));
+                            if (seedPayload && seedPayload.aiConfig) delete seedPayload.aiConfig.geminiApiKey;
+                            if (!seedPayload.students || typeof seedPayload.students !== "object") seedPayload.students = {};
+                            tx.set(ref, seedPayload);
+                            var ackAll = new Set();
+                            items.forEach(function(it) { ackAll.add(it.id); });
+                            return { base: seedPayload, acknowledged: ackAll, discarded: new Set() };
+                        }
+                        throw new Error("missing-school-record");
+                    }
                     var base = snap.data();
                     if (!base || !base.students || typeof base.students !== "object" || Array.isArray(base.students)) throw new Error("invalid-school-record");
                     var roots = new Set(), students = new Set(), acknowledged = new Set(), discarded = new Set();
@@ -4949,8 +4986,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     // Keep draining if this batch made progress, even with unrelated blocked ops.
                     return resolvedCount > 0;
                 }, function(err) {
-                    console.warn("Cloud changes retained:", err && err.code);
-                    setCloudStatusPill("لم يتأكد الحفظ السحابي • التعديلات على الجهاز", "error");
+                    var errCode = (err && err.code) ? String(err.code) : "";
+                    console.warn("Cloud changes retained:", errCode, err && err.message);
+                    if (errCode === "permission-denied" || /permission/i.test(String(err && err.message || ""))) {
+                        state.lastCloudErrorCode = "permission-denied";
+                        state.lastCloudErrorMessage = (err && err.message) || "Missing or insufficient permissions.";
+                        setCloudStatusPill("⚠️ صلاحيات السحابة مغلقة • اضغط للحل", "error");
+                    } else {
+                        state.lastCloudErrorCode = errCode || "write-failed";
+                        setCloudStatusPill("لم يتأكد الحفظ السحابي • التعديلات على الجهاز", "error");
+                    }
                     return false;
                 }).then(function(ok) {
                     activeFlush = null;
@@ -4996,19 +5041,152 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var snap = await state.fbFS.getDocFromServer(ref);
                     if (seq !== pullSequence || activeFlush || !snap.metadata || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return false;
                     state.initialCloudSynced = true;
+                    state.lastCloudErrorCode = "";
+                    state.lastCloudErrorMessage = "";
+                    if (!_cloudSnapshotUnsub) attachCloudSnapshot();
                     if (snap.exists()) {
                         state.cloudDocExists = true;
                         renderConfirmed(snap.data());
                     }
+                    if (!readOutbox().length) setCloudStatusPill("متصل بالسحابة ✓", "ok");
                     if (!silent) {
                         if (!snap.exists()) notify("لم أجد سجلاً سحابياً؛ بقيت بيانات هذا الجهاز كما هي.", "info");
                         else notify("تم تحديث العرض من السحابة ✓", "success");
                     }
                     return snap.exists();
                 } catch (e) {
-                    if (!silent) notify("تعذر التحديث المباشر حالياً، تحقق من الإنترنت.", "info");
+                    var eCode = (e && e.code) ? String(e.code) : "";
+                    var eMsg = (e && e.message) ? String(e.message) : "";
+                    if (eCode === "permission-denied" || /permission/i.test(eMsg)) {
+                        state.lastCloudErrorCode = "permission-denied";
+                        state.lastCloudErrorMessage = eMsg;
+                        setCloudStatusPill("⚠️ صلاحيات السحابة مغلقة • اضغط للحل", "error");
+                        if (!silent) showCloudPermissionFixDialog();
+                    } else if (!silent) {
+                        notify("تعذر التحديث المباشر حالياً، تحقق من الإنترنت.", "info");
+                    }
                     return false;
                 }
+            }
+
+            var _cloudSnapshotUnsub = null;
+            var _cloudListenersBound = false;
+            var _anonFallbackTried = false;
+
+            function showCloudPermissionFixDialog() {
+                var rulesSnippet = [
+                    "rules_version = '2';",
+                    "service cloud.firestore {",
+                    "  match /databases/{database}/documents {",
+                    "    match /mosque_platform_v7/{docId} {",
+                    "      allow read, write: if true;",
+                    "    }",
+                    "  }",
+                    "}"
+                ].join("\n");
+                var consoleUrl = "https://console.firebase.google.com/project/" + FIREBASE_CONFIG.projectId + "/firestore/rules";
+                var old = document.getElementById("cloud-perm-fix-modal");
+                if (old) old.remove();
+                var wrap = document.createElement("div");
+                wrap.id = "cloud-perm-fix-modal";
+                wrap.className = "fixed inset-0 z-[95] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4";
+                wrap.innerHTML =
+                    '<div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl border-2 border-red-200 space-y-3.5 text-right max-h-[90vh] overflow-y-auto" dir="rtl">' +
+                        '<div class="flex items-center justify-between gap-2">' +
+                            '<h3 class="text-base font-black text-red-700">⚠️ صلاحيات قاعدة بيانات السحابة مغلقة (403)</h3>' +
+                            '<button type="button" id="btn-close-cloud-fix" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black cursor-pointer">✕</button>' +
+                        '</div>' +
+                        '<p class="text-xs font-bold text-slate-700 leading-relaxed">' +
+                            'خادم <strong>Firebase</strong> لمشروع <code class="px-1.5 py-0.5 rounded bg-slate-100 text-red-700 font-mono" dir="ltr">' + esc(FIREBASE_CONFIG.projectId) + '</code> يرفض القراءة والكتابة برمز <code class="font-mono" dir="ltr">PERMISSION_DENIED</code>؛ يحدث هذا عادةً بعد انتهاء صلاحية قواعد الوضع التجريبي (30 يوماً) في Firebase Firestore.' +
+                        '</p>' +
+                        '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950 space-y-1">' +
+                            '<p>✅ <strong>بياناتك آمنة ومحفوظة محلياً على هذا الجهاز</strong>، ولن يضيع شيء.</p>' +
+                            '<p>🔧 <strong>الحل (يستغرق 30 ثانية):</strong> افتح قواعد Firestore في Firebase، ألصق القواعد التالية واضغط <strong>Publish / نشر</strong>، ثم اضغط <strong>إعادة الاتصال الآن</strong>.</p>' +
+                        '</div>' +
+                        '<pre id="cloud-rules-snippet" dir="ltr" class="p-3 rounded-2xl bg-slate-900 text-emerald-300 text-[11px] font-mono overflow-x-auto select-all text-left leading-relaxed">' + esc(rulesSnippet) + '</pre>' +
+                        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">' +
+                            '<button type="button" id="btn-copy-cloud-rules" class="py-2.5 px-3 rounded-xl bg-[#064E3B] hover:bg-emerald-900 text-white text-xs font-black cursor-pointer">📋 نسخ القواعد</button>' +
+                            '<a href="' + esc(consoleUrl) + '" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black text-center cursor-pointer">🔗 فتح Firebase Rules</a>' +
+                            '<button type="button" id="btn-retry-cloud-now" class="py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer">🔄 إعادة الاتصال الآن</button>' +
+                        '</div>' +
+                    '</div>';
+                document.body.appendChild(wrap);
+                wrap.addEventListener("click", function(ev) {
+                    if (ev.target === wrap) wrap.remove();
+                });
+                var closeBtn = document.getElementById("btn-close-cloud-fix");
+                if (closeBtn) closeBtn.addEventListener("click", function() { wrap.remove(); });
+                var copyBtn = document.getElementById("btn-copy-cloud-rules");
+                if (copyBtn) copyBtn.addEventListener("click", function() {
+                    if (typeof copyTextFallback === "function") copyTextFallback(rulesSnippet);
+                    else if (navigator.clipboard) navigator.clipboard.writeText(rulesSnippet).catch(function() {});
+                    notify("تم نسخ قواعد Firestore ✓ ألصقها في Firebase واضغط Publish", "success");
+                });
+                var retryBtn = document.getElementById("btn-retry-cloud-now");
+                if (retryBtn) retryBtn.addEventListener("click", async function() {
+                    wrap.remove();
+                    setCloudStatusPill("جاري إعادة الاتصال بالسحابة...", "saving");
+                    _anonFallbackTried = false;
+                    if (!state.cloudConnected) {
+                        await initFirebaseCloud();
+                    } else {
+                        attachCloudSnapshot();
+                        await flushCloudOutbox();
+                        await pullLatestFromCloud(false);
+                    }
+                });
+            }
+
+            function attachCloudSnapshot() {
+                if (!state.db || !state.fbFS) return;
+                if (_cloudSnapshotUnsub) {
+                    try { _cloudSnapshotUnsub(); } catch (_) {}
+                    _cloudSnapshotUnsub = null;
+                }
+                var fsMod = state.fbFS;
+                var db = state.db;
+                _cloudSnapshotUnsub = fsMod.onSnapshot(fsMod.doc(db, "mosque_platform_v7", "global_state"), function(snap) {
+                    var meta = snap.metadata || {};
+                    if (meta.hasPendingWrites || meta.fromCache || activeFlush) return;
+                    ++pullSequence;
+                    state.initialCloudSynced = true;
+                    state.lastCloudErrorCode = "";
+                    state.lastCloudErrorMessage = "";
+                    if (snap.exists()) {
+                        state.cloudDocExists = true;
+                        renderConfirmed(snap.data());
+                    }
+                    if (readOutbox().length) flushCloudOutbox();
+                    else setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                    if (state.session && state.session.role === "admin" && !MediaDB._legacySyncStarted) {
+                        setTimeout(function() { MediaDB.syncAllLocalLessonMediaToCloud(); }, 1500);
+                    }
+                }, function(err) {
+                    _cloudSnapshotUnsub = null;
+                    var errCode = (err && err.code) ? String(err.code) : "";
+                    var errMsg = (err && err.message) ? String(err.message) : "";
+                    console.warn("Firestore onSnapshot error:", errCode, errMsg);
+                    if ((errCode === "permission-denied" || /permission/i.test(errMsg)) && !_anonFallbackTried && state.auth && state.fbAuth && !state.auth.currentUser && typeof state.fbAuth.signInAnonymously === "function") {
+                        _anonFallbackTried = true;
+                        state.fbAuth.signInAnonymously(state.auth).then(function() {
+                            attachCloudSnapshot();
+                        }).catch(function() {
+                            state.lastCloudErrorCode = "permission-denied";
+                            state.lastCloudErrorMessage = errMsg;
+                            setCloudStatusPill("⚠️ صلاحيات السحابة مغلقة • اضغط للحل", "error");
+                        });
+                        return;
+                    }
+                    if (errCode === "permission-denied" || /permission/i.test(errMsg)) {
+                        state.lastCloudErrorCode = "permission-denied";
+                        state.lastCloudErrorMessage = errMsg;
+                        setCloudStatusPill("⚠️ صلاحيات السحابة مغلقة • اضغط للحل", "error");
+                    } else {
+                        state.lastCloudErrorCode = errCode || "snapshot-error";
+                        state.lastCloudErrorMessage = errMsg;
+                        setCloudStatusPill("تعذر قراءة السحابة • اضغط لإعادة المحاولة", "error");
+                    }
+                });
             }
 
             async function ensureInitialCloudLoaded(maxWaitMs) {
@@ -5056,6 +5234,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                     setCloudStatusPill("جاري التحقق من الاتصال...", "saving");
 
+                    // انتظار جاهزية حالة مصادقة Firebase قبل قراءة Firestore
+                    if (typeof auth.authStateReady === "function") {
+                        try {
+                            await Promise.race([
+                                auth.authStateReady(),
+                                new Promise(function(r) { setTimeout(r, 2000); })
+                            ]);
+                        } catch (_) {}
+                    }
+
                     // معالجة العودة من تسجيل جوجل عبر Redirect إن وجدت
                     try {
                         var pendingRole = "";
@@ -5073,54 +5261,52 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         try { sessionStorage.removeItem("mosque_pending_google_role"); } catch (se3) {}
                     }
 
-                    fsMod.onSnapshot(fsMod.doc(db, "mosque_platform_v7", "global_state"), function(snap) {
-                        var meta = snap.metadata || {};
-                        if (meta.hasPendingWrites || meta.fromCache || activeFlush) return;
-                        ++pullSequence;
-                        state.initialCloudSynced = true;
-                        if (snap.exists()) {
-                            state.cloudDocExists = true;
-                            renderConfirmed(snap.data());
-                        }
-                        if (readOutbox().length) flushCloudOutbox();
-                        else setCloudStatusPill("متصل بالسحابة ✓", "ok");
-                        if (state.session && state.session.role === "admin" && !MediaDB._legacySyncStarted) {
-                            setTimeout(function() { MediaDB.syncAllLocalLessonMediaToCloud(); }, 1500);
-                        }
-                    }, function() {
-                        setCloudStatusPill("تعذر قراءة السحابة • تحقق من الاتصال والصلاحيات", "error");
-                    });
-                    window.addEventListener("online", function() { flushCloudOutbox(); pullLatestFromCloud(true); });
-                    window.addEventListener("storage", function(e) {
-                        if (e.key && e.key.startsWith(outboxPrefix) && e.newValue) flushCloudOutbox();
-                    });
-                    if (readOutbox().length) flushCloudOutbox();
+                    attachCloudSnapshot();
 
-                    // مزامنة تلقائية دورية وعند العودة للصفحة لضمان وصول طلبات الطلاب وتحديثاتهم دون تحديث يدوي
-                    setInterval(function() {
-                        if (document.hidden) return;
-                        if (readOutbox().length) flushCloudOutbox();
-                        if (state.session && state.session.role === "admin") {
-                            pullLatestFromCloud(true);
-                        } else if (!state.session && state.pendingApprovalEmail) {
-                            pullLatestFromCloud(true);
-                        }
-                    }, 12000);
-                    setInterval(function() {
-                        if (!document.hidden && state.session && state.session.role === "student" && !state.runnerContext) {
-                            pullLatestFromCloud(true);
-                        }
-                    }, 30000);
-                    document.addEventListener("visibilitychange", function() {
-                        if (!document.hidden) {
+                    if (typeof authMod.onAuthStateChanged === "function") {
+                        authMod.onAuthStateChanged(auth, function(u) {
+                            if (u && (!_cloudSnapshotUnsub || state.lastCloudErrorCode === "permission-denied")) {
+                                attachCloudSnapshot();
+                                if (readOutbox().length) flushCloudOutbox();
+                            }
+                        });
+                    }
+
+                    if (!_cloudListenersBound) {
+                        _cloudListenersBound = true;
+                        window.addEventListener("storage", function(e) {
+                            if (e.key && e.key.startsWith(outboxPrefix) && e.newValue) flushCloudOutbox();
+                        });
+
+                        // مزامنة تلقائية دورية وعند العودة للصفحة لضمان وصول طلبات الطلاب وتحديثاتهم دون تحديث يدوي
+                        setInterval(function() {
+                            if (document.hidden || state.lastCloudErrorCode === "permission-denied") return;
                             if (readOutbox().length) flushCloudOutbox();
-                            if (state.session || state.pendingApprovalEmail) pullLatestFromCloud(true);
-                        }
-                    });
-                    window.addEventListener("focus", function() {
-                        if (readOutbox().length) flushCloudOutbox();
-                        if (state.session || state.pendingApprovalEmail) pullLatestFromCloud(true);
-                    });
+                            if (state.session && state.session.role === "admin") {
+                                pullLatestFromCloud(true);
+                            } else if (!state.session && state.pendingApprovalEmail) {
+                                pullLatestFromCloud(true);
+                            }
+                        }, 12000);
+                        setInterval(function() {
+                            if (!document.hidden && state.lastCloudErrorCode !== "permission-denied" && state.session && state.session.role === "student" && !state.runnerContext) {
+                                pullLatestFromCloud(true);
+                            }
+                        }, 30000);
+                        document.addEventListener("visibilitychange", function() {
+                            if (!document.hidden && state.lastCloudErrorCode !== "permission-denied") {
+                                if (readOutbox().length) flushCloudOutbox();
+                                if (state.session || state.pendingApprovalEmail) pullLatestFromCloud(true);
+                            }
+                        });
+                        window.addEventListener("focus", function() {
+                            if (state.lastCloudErrorCode !== "permission-denied") {
+                                if (readOutbox().length) flushCloudOutbox();
+                                if (state.session || state.pendingApprovalEmail) pullLatestFromCloud(true);
+                            }
+                        });
+                    }
+                    if (readOutbox().length) flushCloudOutbox();
                 } catch (e) {
                     setCloudStatusPill(navigator.onLine === false ? "بدون إنترنت • حفظ على الهاتف ✓" : "وضع محلي • حفظ على الهاتف ✓", "local");
                     updateOfflineBanner();
@@ -13669,8 +13855,23 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 var pillRefreshBtn = document.getElementById("cloud-status-pill");
                 if (pillRefreshBtn) {
-                    pillRefreshBtn.addEventListener("click", function() {
-                        pullLatestFromCloud(false);
+                    pillRefreshBtn.addEventListener("click", async function() {
+                        if (navigator.onLine === false) {
+                            notify("لا يوجد اتصال بالإنترنت حالياً — بياناتك محفوظة محلياً على هذا الجهاز.", "info");
+                            return;
+                        }
+                        if (state.lastCloudErrorCode === "permission-denied") {
+                            showCloudPermissionFixDialog();
+                            return;
+                        }
+                        setCloudStatusPill("جاري تحديث السحابة...", "saving");
+                        if (!state.cloudConnected) {
+                            await initFirebaseCloud();
+                        } else {
+                            if (!_cloudSnapshotUnsub) attachCloudSnapshot();
+                            if (readOutbox().length) await flushCloudOutbox();
+                            await pullLatestFromCloud(false);
+                        }
                     });
                 }
 
@@ -14385,6 +14586,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 MediaDB.init().then(function() {
                     startLiveHeaderClock();
+                    initStickyPortalNavSync();
                     initAppBackNavigation();
                     initOfflineSupport();
                     refreshCurrentView();

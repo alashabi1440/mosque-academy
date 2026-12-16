@@ -359,6 +359,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
             </div>
         </div>
     </header>
+    <div id="offline-sync-banner" class="hidden-view border-b px-3 sm:px-4 py-2 text-xs font-extrabold transition-all" role="status" aria-live="polite">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span id="offline-banner-icon" class="text-base shrink-0">📴</span>
+                <span id="offline-banner-text" class="leading-snug">أنت تعمل الآن بدون إنترنت — الموقع يعمل ويحفظ بياناتك على الهاتف، وسيزامنها تلقائياً مع المدير عند فتح الشبكة.</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span id="offline-pending-badge" class="hidden-view px-2.5 py-0.5 rounded-full bg-amber-200/80 text-amber-950 text-[11px] font-black"></span>
+                <button type="button" id="btn-offline-sync-now" class="hidden-view btn-tap px-3 py-1 rounded-lg bg-[#064E3B] hover:bg-[#065F46] text-white text-[11px] font-extrabold cursor-pointer">مزامنة الآن</button>
+            </div>
+        </div>
+    </div>
     <section id="view-auth-gate" class="flex-1 flex items-center justify-center px-4 py-8">
         <div class="max-w-lg w-full bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
             <div class="header-gradient text-white p-6 text-center space-y-2 border-b-4 border-[#B45309]">
@@ -3610,21 +3622,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (!Array.isArray(dataObj.books) || !dataObj.books.includes(bookName)) return false;
                 var deletedMap = dataObj.deletedBuiltinLessons || {};
                 var generated = buildTuhfaTopicLessons(bookName);
-                var added = [];
+                var addedCount = 0;
                 generated.forEach(function(gl) {
                     if (deletedMap[gl.id]) return;
                     if (!dataObj.lessons.some(function(ex) { return ex && ex.id === gl.id; })) {
                         dataObj.lessons.push(gl);
-                        added.push(gl);
+                        addedCount++;
                     }
                 });
-                if (added.length && !_tuhfaAutoSyncedToCloud && typeof state !== "undefined" && state.session && state.session.role === "admin" && state.initialCloudSynced && typeof queueCloudOps === "function") {
-                    _tuhfaAutoSyncedToCloud = true;
-                    queueCloudOps(added.map(function(l) {
-                        return { kind: "school-content", map: "lessons", target: l.id, record: l };
-                    }));
-                }
-                return added.length > 0;
+                return addedCount > 0;
             }
 
             // إنشاء البيانات الابتدائية: تقسيم كامل للكتابين (القواعد الأربع + الأصول الثلاثة) 4 أسابيع × 4 أيام (السبت-الثلاثاء)
@@ -3853,9 +3859,166 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 } catch (e) {}
             }
 
+            var _inPopstateNav = false;
+            var _lastRootBackAt = 0;
+            var _appNavInitialized = false;
+            var APP_MODAL_BACK_ORDER = [
+                "modal-dialog-box",
+                "master-quick-edit-modal",
+                "mosque-adjust-modal",
+                "mosque-pay-modal",
+                "mosque-enrollment-modal",
+                "mosque-student-books-modal",
+                "ms-modal",
+                "mv5-exam-modal",
+                "modal-question-form",
+                "modal-lesson-ai-hw",
+                "modal-viewers-list",
+                "modal-student-detail",
+                "modal-lesson-form",
+                "modal-exam-form",
+                "modal-add-book",
+                "modal-add-student-manual"
+            ];
+
+            function pushAppNavState(tag) {
+                if (_inPopstateNav) return;
+                try {
+                    if (window.history && typeof window.history.pushState === "function") {
+                        window.history.pushState({ mosqueApp: tag || "view", t: Date.now() }, "");
+                    }
+                } catch (_) {}
+            }
+
+            function rearmBackGuard() {
+                try {
+                    if (window.history && typeof window.history.pushState === "function") {
+                        window.history.pushState({ mosqueApp: "guard", t: Date.now() }, "");
+                    }
+                } catch (_) {}
+            }
+
+            function handleAppBackNavigation() {
+                _inPopstateNav = true;
+                try {
+                    // 1) إغلاق أي نافذة منبثقة مفتوحة من الأعلى أولاً
+                    for (var mi = 0; mi < APP_MODAL_BACK_ORDER.length; mi++) {
+                        var mid = APP_MODAL_BACK_ORDER[mi];
+                        var mel = document.getElementById(mid);
+                        if (mel && !mel.classList.contains("hidden-view")) {
+                            if (mid === "modal-dialog-box") {
+                                resolveDialog(false);
+                            } else {
+                                if (mid === "master-quick-edit-modal") masterQuickEditCtx = null;
+                                closeModal(mid);
+                            }
+                            rearmBackGuard();
+                            return true;
+                        }
+                    }
+
+                    // 2) الطالب داخل شاشة قارئ الدرس ← الرجوع إلى قائمة الدروس
+                    if (state.session && state.session.role === "student") {
+                        var readerView = document.getElementById("student-lesson-reader-view");
+                        if (readerView && !readerView.classList.contains("hidden-view")) {
+                            if (typeof isHomeworkLockedActive === "function" && isHomeworkLockedActive()) {
+                                notify("⛔ أتمم الواجب أولاً!", "error");
+                                rearmBackGuard();
+                                return true;
+                            }
+                            var rAudio = document.getElementById("reader-audio-player");
+                            if (rAudio) { try { rAudio.pause(); } catch (_) {} }
+                            state.activeLessonId = null;
+                            readerView.classList.add("hidden-view");
+                            var listView = document.getElementById("student-lessons-list-view");
+                            if (listView) listView.classList.remove("hidden-view");
+                            if (typeof renderStudentLessonsGrid === "function") renderStudentLessonsGrid();
+                            rearmBackGuard();
+                            return true;
+                        }
+
+                        // 3) الطالب داخل شاشة حل واجب/اختبار أو شاشة النتيجة
+                        var runnerEl = document.getElementById("student-quiz-runner");
+                        var resEl = document.getElementById("student-quiz-result-box");
+                        var inRunner = runnerEl && !runnerEl.classList.contains("hidden-view");
+                        var inRes = resEl && !resEl.classList.contains("hidden-view");
+                        if (inRunner || inRes) {
+                            if (inRunner && typeof isHomeworkLockedActive === "function" && isHomeworkLockedActive()) {
+                                notify("⛔ أتمم الواجب أولاً قبل الرجوع!", "error");
+                                rearmBackGuard();
+                                return true;
+                            }
+                            if (runnerEl) runnerEl.classList.add("hidden-view");
+                            if (resEl) resEl.classList.add("hidden-view");
+                            state.runnerContext = null;
+                            if (state.studentTab === "homework") {
+                                var hwListEl = document.getElementById("student-hw-list-view");
+                                if (hwListEl) hwListEl.classList.remove("hidden-view");
+                                if (typeof renderStudentHomeworkList === "function") renderStudentHomeworkList();
+                            } else if (state.studentTab === "exams") {
+                                var exWrapEl = document.getElementById("student-exams-grids-wrap");
+                                if (exWrapEl) exWrapEl.classList.remove("hidden-view");
+                                if (typeof renderStudentExamsList === "function") renderStudentExamsList();
+                            }
+                            rearmBackGuard();
+                            return true;
+                        }
+
+                        // 4) الطالب في تبويب فرعي (الواجبات/الاختبارات/درجاتي) ← الرجوع لقائمة الدروس
+                        if (state.studentTab && state.studentTab !== "lessons") {
+                            if (typeof isHomeworkLockedActive === "function" && isHomeworkLockedActive()) {
+                                notify("⛔ أتمم الواجب أولاً قبل الرجوع!", "error");
+                                rearmBackGuard();
+                                return true;
+                            }
+                            switchStudentTab("lessons");
+                            rearmBackGuard();
+                            return true;
+                        }
+                    }
+
+                    // 5) المدير في تبويب فرعي ← الرجوع للرئيسية
+                    if (state.session && state.session.role === "admin" && state.adminTab && state.adminTab !== "overview") {
+                        switchAdminTab("overview");
+                        rearmBackGuard();
+                        return true;
+                    }
+
+                    // 6) في الشاشة الرئيسية: منع الخروج بالخطأ من ضغطة واحدة (ضغطتان خلال ثانيتين ونصف للخروج)
+                    var nowBack = Date.now();
+                    if (nowBack - _lastRootBackAt < 2500) {
+                        return false;
+                    }
+                    _lastRootBackAt = nowBack;
+                    notify("اضغط زر الرجوع مرة أخرى للخروج من الموقع", "info");
+                    rearmBackGuard();
+                    return true;
+                } finally {
+                    _inPopstateNav = false;
+                }
+            }
+
+            function initAppBackNavigation() {
+                if (_appNavInitialized) return;
+                _appNavInitialized = true;
+                try {
+                    if (window.history && typeof window.history.replaceState === "function") {
+                        window.history.replaceState({ mosqueApp: "root", t: Date.now() }, "");
+                        window.history.pushState({ mosqueApp: "guard", t: Date.now() }, "");
+                    }
+                } catch (_) {}
+                window.addEventListener("popstate", function() {
+                    handleAppBackNavigation();
+                });
+            }
+
             function openModal(id) {
                 var el = document.getElementById(id);
-                if (el) el.classList.remove("hidden-view");
+                if (el) {
+                    var wasHidden = el.classList.contains("hidden-view");
+                    el.classList.remove("hidden-view");
+                    if (wasHidden) pushAppNavState("modal:" + id);
+                }
             }
 
             function closeModal(id) {
@@ -4063,6 +4226,101 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-100 border border-amber-400/40 cursor-pointer";
                 } else {
                     pill.className = "inline-block text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-100 border border-emerald-400/40 cursor-pointer";
+                }
+                updateOfflineBanner();
+            }
+
+            function updateOfflineBanner() {
+                var banner = document.getElementById("offline-sync-banner");
+                if (!banner) return;
+                var iconEl = document.getElementById("offline-banner-icon");
+                var textEl = document.getElementById("offline-banner-text");
+                var badgeEl = document.getElementById("offline-pending-badge");
+                var syncBtn = document.getElementById("btn-offline-sync-now");
+                var isOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+                var pendingCount = 0;
+                try { pendingCount = typeof readOutbox === "function" ? readOutbox().length : 0; } catch (_) { pendingCount = 0; }
+
+                if (isOffline) {
+                    banner.className = "border-b border-amber-300 bg-amber-50 text-amber-950 px-3 sm:px-4 py-2 text-xs font-extrabold transition-all";
+                    if (iconEl) iconEl.textContent = "📴";
+                    if (textEl) textEl.textContent = "أنت تعمل الآن بدون إنترنت — الموقع يعمل ويحفظ جميع بياناتك وإجاباتك على الهاتف، وسيزامنها تلقائياً مع المدير فور فتح الشبكة.";
+                    if (badgeEl) {
+                        badgeEl.classList.toggle("hidden-view", pendingCount === 0);
+                        badgeEl.textContent = "📦 محفوظ بانتظار الشبكة: " + pendingCount;
+                    }
+                    if (syncBtn) syncBtn.classList.add("hidden-view");
+                    return;
+                }
+
+                if (pendingCount > 0) {
+                    banner.className = "border-b border-sky-300 bg-sky-50 text-sky-950 px-3 sm:px-4 py-2 text-xs font-extrabold transition-all";
+                    if (iconEl) iconEl.textContent = "☁️";
+                    if (textEl) textEl.textContent = state.cloudConnected
+                        ? "لديك بيانات محفوظة على الهاتف بانتظار المزامنة التلقائية مع المدير..."
+                        : "جاري الاتصال بالسحابة لمزامنة بياناتك المحفوظة على الهاتف مع المدير...";
+                    if (badgeEl) {
+                        badgeEl.classList.remove("hidden-view");
+                        badgeEl.textContent = "📦 بانتظار المزامنة: " + pendingCount;
+                    }
+                    if (syncBtn) syncBtn.classList.remove("hidden-view");
+                    return;
+                }
+
+                banner.classList.add("hidden-view");
+            }
+
+            var _offlineSupportInitialized = false;
+            var _firebaseInitInFlight = false;
+            function initOfflineSupport() {
+                if (_offlineSupportInitialized) return;
+                _offlineSupportInitialized = true;
+                updateOfflineBanner();
+                var syncNowBtn = document.getElementById("btn-offline-sync-now");
+                if (syncNowBtn) {
+                    syncNowBtn.addEventListener("click", function() {
+                        if (navigator.onLine === false) {
+                            notify("لا يوجد اتصال بالإنترنت حالياً — بياناتك محفوظة بأمان على هاتفك.", "info");
+                            return;
+                        }
+                        if (!state.cloudConnected) {
+                            initFirebaseCloud();
+                        } else {
+                            flushCloudOutbox().then(function(ok) {
+                                if (ok) notify("تمت مزامنة بياناتك المحفوظة مع المدير بنجاح ✓", "success");
+                                updateOfflineBanner();
+                            });
+                        }
+                    });
+                }
+                window.addEventListener("offline", function() {
+                    setCloudStatusPill("بدون إنترنت • حفظ على الهاتف ✓", "local");
+                    updateOfflineBanner();
+                    notify("📴 لا يوجد إنترنت — الموقع يعمل بدون نت وسيحفظ بياناتك على الهاتف لحين عودة الشبكة.", "info");
+                });
+                window.addEventListener("online", function() {
+                    var hadPending = readOutbox().length > 0;
+                    setCloudStatusPill("جاري استعادة الاتصال...", "saving");
+                    updateOfflineBanner();
+                    if (!state.cloudConnected) {
+                        initFirebaseCloud().then(function() {
+                            updateOfflineBanner();
+                            if (hadPending && state.cloudConnected && readOutbox().length === 0) {
+                                notify("✅ عادت الشبكة وتمت مزامنة بياناتك المحفوظة مع المدير بنجاح!", "success");
+                            }
+                        });
+                    } else {
+                        flushCloudOutbox().then(function(ok) {
+                            pullLatestFromCloud(true);
+                            updateOfflineBanner();
+                            if (hadPending && ok) {
+                                notify("✅ عادت الشبكة وتمت مزامنة بياناتك المحفوظة مع المدير بنجاح!", "success");
+                            }
+                        });
+                    }
+                });
+                if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+                    navigator.serviceWorker.register("./sw.js").catch(function() {});
                 }
             }
 
@@ -4510,6 +4768,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     }
                 });
                 saveLocalState();
+                updateOfflineBanner();
                 return flushCloudOutbox();
             }
             function scheduleCloudRetry() {
@@ -4553,7 +4812,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (op.kind === "deadline") {
                     var validAt = op.at === null || (typeof op.at === "string" && Number.isFinite(Date.parse(op.at)));
                     return validPart(op.target) && validAt &&
-                        (op.at === null || !!(base.lessons || []).find(function(l){return l.id === op.target && l.published;})) &&
+                        (op.at === null || !!(base.lessons || []).find(function(l){return l.id === op.target && l.published;}) || /^lesson_tuhfat_atfal_d[1-8]$/.test(op.target)) &&
                         (!Object.prototype.hasOwnProperty.call(op, "previous") ||
                             ((st.excusedDeadlines || {})[op.target] || null) === op.previous ||
                             ((st.excusedDeadlines || {})[op.target] || null) === op.at) &&
@@ -4608,10 +4867,32 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
                 return false;
             }
+            function purgeRedundantAutoTuhfaOutboxOps() {
+                var rawItems = readOutbox();
+                if (!rawItems.length) return;
+                var defaultsById = {};
+                if (typeof buildTuhfaTopicLessons === "function") {
+                    buildTuhfaTopicLessons("تحفة الأطفال").forEach(function(l) { defaultsById[l.id] = l; });
+                }
+                rawItems.forEach(function(item) {
+                    var op = item && item.op;
+                    if (!op || op.kind !== "school-content" || op.map !== "lessons") return;
+                    var def = defaultsById[op.target];
+                    if (!def || !op.record) return;
+                    if (op.record.title === def.title && op.record.gregorianDate === def.gregorianDate && op.record.embeddedSharhKey === def.embeddedSharhKey) {
+                        unsavedOps.delete(item.id);
+                        try { localStorage.removeItem(item.id); } catch (_) {}
+                    }
+                });
+            }
             function flushCloudOutbox() {
                 if (activeFlush) return activeFlush;
+                purgeRedundantAutoTuhfaOutboxOps();
                 var items = readOutbox();
-                if (!items.length) return Promise.resolve(true);
+                if (!items.length) {
+                    if (state.cloudConnected) setCloudStatusPill("متصل بالسحابة ✓", "ok");
+                    return Promise.resolve(true);
+                }
                 if (!state.cloudConnected || navigator.onLine === false) {
                     setCloudStatusPill("محفوظ على هذا الجهاز • بانتظار المزامنة", "local");
                     return Promise.resolve(false);
@@ -4651,7 +4932,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
                 activeFlush = Promise.race([
                     txPromise,
-                    new Promise(function(_, rej) { setTimeout(function() { rej({ code: "timeout" }); }, 15000); })
+                    new Promise(function(_, rej) { setTimeout(function() { rej({ code: "timeout" }); }, 30000); })
                 ]).then(function(result) {
                     ++pullSequence;
                     items.forEach(function(item) {
@@ -4747,6 +5028,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
             async function initFirebaseCloud() {
+                if (state.cloudConnected || _firebaseInitInFlight) return;
+                if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                    setCloudStatusPill("بدون إنترنت • حفظ على الهاتف ✓", "local");
+                    updateOfflineBanner();
+                    return;
+                }
+                _firebaseInitInFlight = true;
                 try {
                     var appMod = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
                     var fsMod = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
@@ -4834,7 +5122,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (state.session || state.pendingApprovalEmail) pullLatestFromCloud(true);
                     });
                 } catch (e) {
-                    setCloudStatusPill("وضع محلي ✓", "local");
+                    setCloudStatusPill(navigator.onLine === false ? "بدون إنترنت • حفظ على الهاتف ✓" : "وضع محلي • حفظ على الهاتف ✓", "local");
+                    updateOfflineBanner();
+                } finally {
+                    _firebaseInitInFlight = false;
                 }
             }
 
@@ -6459,6 +6750,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if (rAudTab) { try { rAudTab.pause(); } catch (_) {} }
                 }
                 state.studentTab = tabName;
+                if (tabName !== "lessons") pushAppNavState("st-tab:" + tabName);
                 document.querySelectorAll(".st-tab-btn").forEach(function(btn) {
                     if (btn.getAttribute("data-st-tab") === tabName) {
                         btn.className = "st-tab-btn btn-tap py-3.5 px-3 rounded-xl font-extrabold text-sm sm:text-base bg-[#064E3B] text-white cursor-pointer flex items-center justify-center gap-2 shadow-sm relative";
@@ -6619,23 +6911,48 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
                 return Number(upcoming[0].weekNumber) || 1;
             }
+            function getFirstUnsolvedWeeklyLesson(lessons, st) {
+                if (!Array.isArray(lessons) || !lessons.length) return null;
+                var sorted = lessons.slice().sort(function(a, b) {
+                    return (Number(a.weekNumber) || 1) - (Number(b.weekNumber) || 1) ||
+                        (Number(a.dayNumber) || 1) - (Number(b.dayNumber) || 1);
+                });
+                if (!st) return sorted[0];
+                var results = st.homeworkResults || {};
+                var firstUnsolved = sorted.find(function(l) {
+                    if (!l || l.isWednesdayReview) return false;
+                    var hasHw = Array.isArray(l.homeworkQuestions) && l.homeworkQuestions.length > 0 && !(typeof mosqueNoRegularHomework === "function" && mosqueNoRegularHomework(l));
+                    return hasHw && !results[l.id];
+                });
+                return firstUnsolved || sorted[sorted.length - 1];
+            }
             function renderStudentWeekTabs(bookLessons) {
                 var wrap = document.getElementById("student-week-tabs");
                 if (!wrap) return;
-                var weeksSet = { 1: true, 2: true, 3: true, 4: true };
+                var weeksSet = {};
                 bookLessons.forEach(function(l) {
                     var w = Number(l.weekNumber) || 1;
                     weeksSet[w] = true;
                 });
+                if (mosqueMode(state.selectedBook) !== "weekly") {
+                    weeksSet[1] = true; weeksSet[2] = true; weeksSet[3] = true; weeksSet[4] = true;
+                }
                 var weeks = Object.keys(weeksSet).map(Number).sort(function(a, b) { return a - b; });
+                var pickAutoWeek = function() {
+                    if (mosqueMode(state.selectedBook) === "weekly") {
+                        var nextW = getFirstUnsolvedWeeklyLesson(bookLessons, getStudentRecord());
+                        return nextW ? (Number(nextW.weekNumber) || 1) : (weeks[0] || 1);
+                    }
+                    return getCurrentWeekForLessons(bookLessons);
+                };
                 if (state.selectedStudentWeek === "AUTO") {
                     if (bookLessons.length) {
-                        var curW = getCurrentWeekForLessons(bookLessons);
+                        var curW = pickAutoWeek();
                         state.selectedStudentWeek = weeks.indexOf(curW) !== -1 ? String(curW) : (weeks.length ? String(weeks[0]) : "ALL");
                     }
                 }
                 if (state.selectedStudentWeek !== "ALL" && weeks.indexOf(Number(state.selectedStudentWeek)) === -1) {
-                    var fallbackW = getCurrentWeekForLessons(bookLessons);
+                    var fallbackW = pickAutoWeek();
                     state.selectedStudentWeek = weeks.indexOf(fallbackW) !== -1 ? String(fallbackW) : "ALL";
                 }
                 var html = '<button type="button" data-st-pick-week="ALL" class="btn-tap shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl font-extrabold text-xs cursor-pointer ' +
@@ -6794,8 +7111,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     return;
                 }
 
+                var isWeeklyBookMode = mosqueMode(state.selectedBook) === "weekly";
+                var weeklyTargetLesson = isWeeklyBookMode ? getFirstUnsolvedWeeklyLesson(allBookLessons, st) : null;
+
                 grid.innerHTML = lessons.map(function(lesson) {
-                    var isTodayCard = isTodayLessonObj(lesson);
+                    var isTodayCard = !isWeeklyBookMode && isTodayLessonObj(lesson);
+                    var isWeeklyNextCard = !!(isWeeklyBookMode && weeklyTargetLesson && lesson.id === weeklyTargetLesson.id && !(st.homeworkResults && st.homeworkResults[lesson.id]));
+                    var isFocusCard = isTodayCard || isWeeklyNextCard;
                     var unlocked = isLessonUnlockedForStudent(lesson, allBookLessons, st);
                     var lessonDone = !!(st.completedLessons && st.completedLessons[lesson.id]);
                     var hwDone = !!(st.homeworkResults && st.homeworkResults[lesson.id]);
@@ -6810,11 +7132,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-[#064E3B]">' + svgIcon("check", "w-3 h-3 shrink-0") + ' مكتمل</span>'
                             : (tafreet
                                 ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-red-100 text-red-700">' + svgIcon("x", "w-3 h-3 shrink-0") + ' انتهت المهلة</span>'
-                                : (lessonDone
-                                    ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-[#92400E]">' + svgIcon("clock", "w-3 h-3 shrink-0") + ' بانتظار الواجب</span>'
-                                    : (isTodayCard
-                                        ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-[#D97706] text-white shadow-sm">' + svgIcon("calendar", "w-3 h-3 shrink-0") + ' درس اليوم الحالي</span>'
-                                        : '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-800">' + svgIcon("book", "w-3 h-3 shrink-0") + ' متاح الآن</span>'))));
+                                : (isWeeklyNextCard
+                                    ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-[#D97706] text-white shadow-sm">' + svgIcon("edit", "w-3 h-3 shrink-0") + ' أول واجب لم يُحل</span>'
+                                    : (lessonDone
+                                        ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-[#92400E]">' + svgIcon("clock", "w-3 h-3 shrink-0") + ' بانتظار الواجب</span>'
+                                        : (isTodayCard
+                                            ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-[#D97706] text-white shadow-sm">' + svgIcon("calendar", "w-3 h-3 shrink-0") + ' درس اليوم الحالي</span>'
+                                            : '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-blue-100 text-blue-800">' + svgIcon("book", "w-3 h-3 shrink-0") + ' متاح الآن</span>')))));
 
                     if (lesson.isWednesdayReview && unlocked) statusBadge = '<span class="font-bold text-emerald-800">مراجعة واختبار</span>';
                     else if (mosqueNoRegularHomework(lesson) && unlocked && lessonDone) statusBadge = '<span class="inline-flex items-center gap-1 font-bold text-emerald-800">' + svgIcon("check", "w-3 h-3 shrink-0") + ' مكتمل</span>';
@@ -6910,10 +7234,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         ? '<div class="text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 font-bold flex items-center gap-2">' + svgIcon("lock", "w-4 h-4 shrink-0 text-slate-500") + '<span>مُقفل تلقائياً حتى يحين موعده يوم <strong>' + esc(formatLessonUnlockAt9Pm(lesson)) + '</strong>.</span></div>'
                         : '';
 
-                    return '<div' + (isTodayCard ? ' data-today-lesson-card="1"' : '') + ' class="rounded-2xl border-2 ' + (isTodayCard ? 'border-[#D97706] ring-2 ring-amber-300/60 bg-white shadow-lg' : (tafreet ? 'bg-white border-red-300 shadow-sm' : (unlocked ? 'bg-white border-emerald-300 shadow-md' : 'bg-slate-50/90 border-slate-300 shadow-sm opacity-95'))) + ' overflow-hidden flex flex-col justify-between">' +
+                    return '<div' + (isTodayCard ? ' data-today-lesson-card="1"' : (isWeeklyNextCard ? ' data-current-lesson-card="1"' : '')) + ' class="rounded-2xl border-2 ' + (isFocusCard ? 'border-[#D97706] ring-2 ring-amber-300/60 bg-white shadow-lg' : (tafreet ? 'bg-white border-red-300 shadow-sm' : (unlocked ? 'bg-white border-emerald-300 shadow-md' : 'bg-slate-50/90 border-slate-300 shadow-sm opacity-95'))) + ' overflow-hidden flex flex-col justify-between">' +
                         '<div class="p-4 sm:p-5 space-y-3">' +
                             '<div class="flex items-center justify-between gap-2">' +
-                                '<span class="inline-flex items-center gap-1 px-3 py-1 rounded-xl ' + (isTodayCard ? 'bg-[#D97706] text-white' : 'bg-amber-100 border border-amber-300 text-[#92400E]') + ' text-xs font-extrabold">' + svgIcon("calendar", "w-3.5 h-3.5 shrink-0") + ' ' + esc(dayLabel) + ' • الأسبوع ' + lesson.weekNumber + '</span>' +
+                                '<span class="inline-flex items-center gap-1 px-3 py-1 rounded-xl ' + (isFocusCard ? 'bg-[#D97706] text-white' : 'bg-amber-100 border border-amber-300 text-[#92400E]') + ' text-xs font-extrabold">' + svgIcon("calendar", "w-3.5 h-3.5 shrink-0") + ' ' + esc(dayLabel) + ' • الأسبوع ' + lesson.weekNumber + '</span>' +
                                 statusBadge +
                             '</div>' +
                             '<h4 class="w-full px-4 py-3 rounded-xl bg-emerald-50/90 border-2 border-emerald-200 text-base sm:text-lg font-black text-[#064E3B] leading-snug">' + esc(lesson.title) + '</h4>' +
@@ -7377,6 +7701,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 document.getElementById("student-lessons-list-view").classList.add("hidden-view");
                 document.getElementById("student-lesson-reader-view").classList.remove("hidden-view");
+                pushAppNavState("lesson:" + lessonId);
                 window.scrollTo({ top: 0, behavior: "smooth" });
 
                 async function loadReaderAudioNow() {
@@ -7774,6 +8099,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
                 document.getElementById("student-quiz-result-box").classList.add("hidden-view");
                 document.getElementById("student-quiz-runner").classList.remove("hidden-view");
+                pushAppNavState("quiz:" + kind + ":" + targetId);
 
                 document.getElementById("runner-type-badge").textContent = kind === "homework" ? "واجب اليوم" : "اختبار تقييمي";
                 document.getElementById("runner-title").textContent = title;
@@ -8571,6 +8897,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
             function switchAdminTab(tabName) {
                 state.adminTab = tabName;
+                if (tabName !== "overview") pushAppNavState("ad-tab:" + tabName);
                 document.querySelectorAll(".ad-tab-btn").forEach(function(btn) {
                     if (btn.getAttribute("data-ad-tab") === tabName) {
                         btn.className = "ad-tab-btn btn-tap py-2.5 px-2 rounded-xl font-extrabold text-sm bg-[#064E3B] text-white cursor-pointer flex items-center justify-center gap-1.5";
@@ -8895,8 +9222,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var weeks = Object.keys(weeksSet).map(Number).sort(function(a, b) { return a - b; });
                 if (state.adminSelectedWeek === "AUTO" || (state.adminSelectedWeek !== "ALL" && weeks.indexOf(Number(state.adminSelectedWeek)) === -1)) {
                     if (bookLessons.length) {
-                        var adCurW = getCurrentWeekForLessons(bookLessons);
-                        state.adminSelectedWeek = weeks.indexOf(adCurW) !== -1 ? String(adCurW) : (weeks.length ? String(weeks[0]) : "ALL");
+                        if (mode === "weekly") {
+                            state.adminSelectedWeek = "ALL";
+                        } else {
+                            var adCurW = getCurrentWeekForLessons(bookLessons);
+                            state.adminSelectedWeek = weeks.indexOf(adCurW) !== -1 ? String(adCurW) : (weeks.length ? String(weeks[0]) : "ALL");
+                        }
                     }
                 }
                 var weekTabsEl = document.getElementById("admin-week-tabs");
@@ -13387,12 +13718,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         var r=modeButton.getAttribute("data-mosque-role");
                         if(r==="student" && state.session && state.session.role==="student"){
                             if(isHomeworkLockedActive()){notify("أتمم الواجب الحالي أولاً قبل التنقل بين الكتب!","error");return;}
-                            state.studentLessonMode=m;state.selectedBook=mosqueVisibleStudentBooks(m)[0]||"";state.selectedStudentWeek="AUTO";state.activeLessonId=null;
+                            state.studentLessonMode=m;state.selectedBook=mosqueVisibleStudentBooks(m)[0]||"";state.selectedStudentWeek="AUTO";state.pendingScrollToTodayStudent=true;state.activeLessonId=null;
                             document.getElementById("student-lesson-reader-view").classList.add("hidden-view");
                             document.getElementById("student-lessons-list-view").classList.remove("hidden-view");
                             renderStudentPortal();
                         } else if(r==="admin" && state.session && state.session.role==="admin"){
-                            state.adminLessonMode=m;state.adminSelectedBook="ALL";state.adminSelectedWeek="AUTO";renderAdminLessons();
+                            state.adminLessonMode=m;state.adminSelectedBook="ALL";state.adminSelectedWeek="AUTO";state.pendingScrollToTodayAdmin=true;renderAdminLessons();
                         }
                         return;
                     }
@@ -13406,6 +13737,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (rAudBook) { try { rAudBook.pause(); } catch (_) {} }
                         state.selectedBook = stPickBook.getAttribute("data-st-pick-book");
                         state.selectedStudentWeek = "AUTO";
+                        state.pendingScrollToTodayStudent = true;
                         state.activeLessonId = null;
                         document.getElementById("student-lesson-reader-view").classList.add("hidden-view");
                         document.getElementById("student-lessons-list-view").classList.remove("hidden-view");
@@ -14053,6 +14385,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 MediaDB.init().then(function() {
                     startLiveHeaderClock();
+                    initAppBackNavigation();
+                    initOfflineSupport();
                     refreshCurrentView();
                     initFirebaseCloud();
                 });

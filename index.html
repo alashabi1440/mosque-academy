@@ -6898,23 +6898,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
             function isHomeworkUnlockedForStudent(lesson, studentRec, sortedVisibleOpt) {
-                if (!lesson || !mosqueStudentCanUseBook(lesson.book,studentRec) || mosqueNoRegularHomework(lesson) || !mosqueEligibleAssessment(studentRec,lesson.book,lesson,(studentRec.homeworkResults||{})[lesson.id])) return false;
-                var personalDue = Date.parse((studentRec.excusedDeadlines || {})[lesson.id] || "");
+                if (!lesson || !lesson.published || !mosqueStudentCanUseBook(lesson.book,studentRec) || mosqueNoRegularHomework(lesson)) return false;
+                var personalDue = Date.parse((studentRec && studentRec.excusedDeadlines || {})[lesson.id] || "");
                 var hasActivePersonalExt = Number.isFinite(personalDue) && personalDue > Date.now();
                 if (!hasActivePersonalExt && (!isLessonVisibleToStudentToday(lesson) || Date.parse(msHomeworkStart(lesson)) > Date.now())) return false;
-                if (!studentRec.completedLessons || !studentRec.completedLessons[lesson.id]) return false;
-                if (mosqueCourseForBook(lesson.book)) return true;
-                if (hasActivePersonalExt) return true;
-                var visibleList = Array.isArray(sortedVisibleOpt)
-                    ? sortedVisibleOpt
-                    : getBookLessonsSorted(lesson.book, true).filter(isLessonVisibleToStudentToday);
-                var idx = visibleList.findIndex(function(l) { return l.id === lesson.id; });
-                if (idx > 0) {
-                    var prevLesson = visibleList.slice(0,idx).reverse().find(function(l){return !mosqueNoRegularHomework(l)&&mosqueEligibleAssessment(studentRec,l.book,l,(studentRec.homeworkResults||{})[l.id]);});
-                    if (!prevLesson) return true;
-                    var prevDone = !!(studentRec.homeworkResults && studentRec.homeworkResults[prevLesson.id]) || isHomeworkClosedWithoutResult(prevLesson, studentRec);
-                    if (!prevDone) return false;
-                }
+                if (isHomeworkClosedWithoutResult(lesson, studentRec)) return false;
                 return true;
             }
 
@@ -7835,7 +7823,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             (unlocked
                                 ? '<div class="flex flex-wrap items-center gap-2">' +
                                     '<button type="button" data-open-reader="' + esc(lesson.id) + '" class="btn-tap inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white font-extrabold text-xs sm:text-sm shadow-sm cursor-pointer">' + svgIcon("book", "w-4 h-4 shrink-0") + '<span>فتح الدرس ←</span></button>' +
-                                    (!hwDone && lessonDone && !tafreet && !mosqueNoRegularHomework(lesson) && isHomeworkUnlockedForStudent(lesson, st, allBookLessons.filter(isLessonVisibleToStudentToday))
+                                    (!hwDone && !tafreet && !mosqueNoRegularHomework(lesson) && isHomeworkUnlockedForStudent(lesson, st, allBookLessons.filter(isLessonVisibleToStudentToday))
                                         ? '<button type="button" data-start-hw="' + esc(lesson.id) + '" class="btn-tap inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D97706] hover:bg-amber-600 text-white font-extrabold text-xs sm:text-sm shadow-sm cursor-pointer">' + svgIcon("edit", "w-4 h-4 shrink-0") + '<span>حل الواجب ←</span></button>'
                                         : '') +
                                     (hwDone
@@ -8403,7 +8391,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var res = st.homeworkResults ? st.homeworkResults[lesson.id] : null;
                     if (res) return true;
                     if (mosqueNoRegularHomework(lesson)) return false;
-                    return mosqueEligibleAssessment(st, lesson.book, lesson, null);
+                    return mosqueStudentCanUseBook(lesson.book, st);
                 }).sort(function(a, b) {
                     var rank = function(l) {
                         var r = st.homeworkResults && st.homeworkResults[l.id];
@@ -8488,18 +8476,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var completedLesson = !!(st.completedLessons && st.completedLessons[lesson.id]);
                     var futureStart = !dlInfo.hasPersonalExtension && Date.parse(msHomeworkStart(lesson)) > Date.now();
 
-                    // تحديد السبب الدقيق إن كان الواجب غير مفتوح بعد لتوجيه الطالب بضغطة واحدة
-                    var blockingPrev = null;
-                    if (!res && !tafreet && !unlocked && completedLesson && !futureStart && !mosqueCourseForBook(lesson.book)) {
-                        var idxL = visibleLessons.findIndex(function(x) { return x.id === lesson.id; });
-                        if (idxL > 0) {
-                            blockingPrev = visibleLessons.slice(0, idxL).reverse().find(function(x) {
-                                return !mosqueNoRegularHomework(x) && mosqueEligibleAssessment(st, x.book, x, (st.homeworkResults || {})[x.id]) &&
-                                    !(st.homeworkResults && st.homeworkResults[x.id]) && !isHomeworkClosedWithoutResult(x, st);
-                            }) || null;
-                        }
-                    }
-
                     var statusBadge = res
                         ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-[#064E3B]">✅ تم الحل: <bdi dir="ltr" class="inline-block font-black">' + res.score + ' / ' + res.total + '</bdi> (<bdi dir="ltr">' + res.percentage + '%</bdi>)</span>'
                         : (tafreet
@@ -8508,9 +8484,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                                 ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white shadow-sm">🟢 جاهز للحل الآن</span>'
                                 : (futureStart
                                     ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-800">⏳ يفتح قريباً</span>'
-                                    : (!completedLesson
-                                        ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-[#92400E] border border-amber-300">📖 لم يُحل • اقرأ الدرس أولاً</span>'
-                                        : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">🔒 أتمم الواجب السابق أولاً</span>'))));
+                                    : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-[#92400E] border border-amber-300">📖 لم يُحل بعد</span>')));
 
                     var actionHtml = "";
                     if (res) {
@@ -8523,15 +8497,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             : '<button type="button" data-mark-hw-empty="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm cursor-pointer">تأكيد إتمام الدرس ✓</button>';
                     } else if (futureStart) {
                         actionHtml = '<span class="text-xs font-bold text-blue-700">⏳ يفتح الواجب في موعده: ' + esc(msScheduleLabel(msHomeworkStart(lesson))) + '</span>';
-                    } else if (!completedLesson) {
-                        actionHtml = '<button type="button" data-open-reader="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-xl bg-[#D97706] hover:bg-amber-600 text-white font-black text-sm shadow-sm cursor-pointer">📖 افتح الدرس لإتمامه وحل الواجب ←</button>';
-                    } else if (blockingPrev) {
-                        var prevUnlocked = isHomeworkUnlockedForStudent(blockingPrev, st, visibleLessons);
-                        actionHtml = prevUnlocked
-                            ? '<button type="button" data-start-hw="' + esc(blockingPrev.id) + '" class="btn-tap w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#92400E] border border-amber-300 font-extrabold text-xs sm:text-sm cursor-pointer">📝 ابدأ بواجب «' + esc(blockingPrev.title) + '» أولاً ←</button>'
-                            : '<button type="button" data-open-reader="' + esc(blockingPrev.id) + '" class="btn-tap w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-[#92400E] border border-amber-300 font-extrabold text-xs sm:text-sm cursor-pointer">📖 افتح الدرس السابق «' + esc(blockingPrev.title) + '» أولاً ←</button>';
                     } else {
-                        actionHtml = '<button type="button" data-open-reader="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs sm:text-sm cursor-pointer">📖 فتح الدرس ←</button>';
+                        actionHtml = '<button type="button" data-open-reader="' + esc(lesson.id) + '" class="btn-tap w-full sm:w-auto px-5 py-3 rounded-xl bg-[#D97706] hover:bg-amber-600 text-white font-black text-sm shadow-sm cursor-pointer">📖 فتح الدرس ←</button>';
                     }
 
                     return '<div class="bg-white rounded-2xl border-2 ' + (res ? 'border-emerald-300' : (tafreet ? 'border-red-300 bg-red-50/20' : (unlocked ? 'border-emerald-500 shadow-md' : 'border-amber-300'))) + ' p-5 shadow-sm flex flex-col justify-between gap-3.5">' +
@@ -13534,7 +13501,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                     if (!isHomeworkUnlockedForStudent(lesson, st)) {
                         renderStudentSummaryBar();
-                        notify("تم تسجيل إتمام الدرس! أكمل واجب اليوم السابق أولاً ليُفتح لك واجب هذا الدرس.", "info");
+                        notify("تم تسجيل إتمام الدرس! يفتح الواجب فور حلول موعده المحدد.", "info");
                         switchStudentTab("homework");
                         return;
                     }

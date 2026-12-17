@@ -9759,8 +9759,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var modeLessons=state.data.lessons.filter(function(l){return mosqueMode(l.book)===mode;});
                 var addLessonButton=document.getElementById("btn-admin-new-lesson");
                 if(addLessonButton)addLessonButton.textContent=mode==="weekly"?"+ إضافة درس أسبوعي":"+ إضافة درس يومي";
-                if (state.adminSelectedBook !== "ALL" && modeBooks.indexOf(state.adminSelectedBook) === -1) {
-                    state.adminSelectedBook = "ALL";
+                if (state.adminSelectedBook !== "ALL" && state.adminSelectedBook !== "NONE" && modeBooks.indexOf(state.adminSelectedBook) === -1) {
+                    state.adminSelectedBook = mode === "weekly" ? "NONE" : "ALL";
                 }
                 var bookHtml = '<button type="button" data-ad-pick-book="ALL" class="btn-tap shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl font-extrabold text-xs cursor-pointer border ' +
                     (state.adminSelectedBook === "ALL" ? 'bg-[#064E3B] text-white border-[#064E3B]' : 'bg-slate-50 hover:bg-emerald-50 text-slate-700 border-slate-200') + '">الكل (' + modeLessons.length + ')</button>';
@@ -9775,9 +9775,24 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                 var delBookBtn = document.getElementById("btn-admin-delete-book");
                 if (delBookBtn) {
+                    var noSingleBook = state.adminSelectedBook === "ALL" || state.adminSelectedBook === "NONE";
                     delBookBtn.disabled = false;
-                    delBookBtn.classList.toggle("opacity-50", state.adminSelectedBook === "ALL");
-                    delBookBtn.title = state.adminSelectedBook === "ALL" ? "اختر كتاباً أولاً ثم اضغط للحذف" : ("حذف كتاب «" + mosqueBookTitle(state.adminSelectedBook) + "»");
+                    delBookBtn.classList.toggle("opacity-50", noSingleBook);
+                    delBookBtn.title = noSingleBook ? "اختر كتاباً أولاً ثم اضغط للحذف" : ("حذف كتاب «" + mosqueBookTitle(state.adminSelectedBook) + "»");
+                }
+
+                if (state.adminSelectedBook === "NONE") {
+                    var weekTabsElNone = document.getElementById("admin-week-tabs");
+                    if (weekTabsElNone) weekTabsElNone.innerHTML = "";
+                    var listElNone = document.getElementById("admin-lessons-list");
+                    if (listElNone) {
+                        listElNone.innerHTML = '<div class="bg-white rounded-2xl border-2 border-dashed border-emerald-200 p-8 text-center space-y-2">' +
+                            '<p class="text-sm sm:text-base font-extrabold text-[#064E3B]">📚 اختر الكتاب الذي تريده من القائمة أعلاه</p>' +
+                            '<p class="text-xs text-slate-500 font-bold">اضغط على أي كتاب من كتب الدروس الأسبوعية أعلاه لعرض دروسه والانتقال إلى درسه الحالي.</p>' +
+                        '</div>';
+                    }
+                    state.pendingScrollToTodayAdmin = false;
+                    return;
                 }
 
                 // دروس الكتاب المحدد لحساب تبويبات الأسابيع
@@ -14787,12 +14802,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         var r=modeButton.getAttribute("data-mosque-role");
                         if(r==="student" && state.session && state.session.role==="student"){
                             if(isHomeworkLockedActive()){notify("أتمم الواجب الحالي أولاً قبل التنقل بين الكتب!","error");return;}
-                            state.studentLessonMode=m;state.selectedBook=mosqueVisibleStudentBooks(m)[0]||"";state.selectedStudentWeek="AUTO";state.pendingScrollToTodayStudent=true;state.activeLessonId=null;
+                            state.studentLessonMode=m;state.selectedBook=mosqueVisibleStudentBooks(m)[0]||"";state.selectedStudentWeek="AUTO";state.pendingScrollToTodayStudent=(m!=="weekly");state.activeLessonId=null;
                             document.getElementById("student-lesson-reader-view").classList.add("hidden-view");
                             document.getElementById("student-lessons-list-view").classList.remove("hidden-view");
                             renderStudentPortal();
                         } else if(r==="admin" && state.session && state.session.role==="admin"){
-                            state.adminLessonMode=m;state.adminSelectedBook="ALL";state.adminSelectedWeek="AUTO";state.pendingScrollToTodayAdmin=true;renderAdminLessons();
+                            state.adminLessonMode=m;
+                            state.adminSelectedBook=(m==="weekly"?"NONE":"ALL");
+                            state.adminSelectedWeek="AUTO";
+                            state.pendingScrollToTodayAdmin=(m!=="weekly");
+                            renderAdminLessons();
                         }
                         return;
                     }
@@ -14829,6 +14848,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if (adPickBook) {
                         state.adminSelectedBook = adPickBook.getAttribute("data-ad-pick-book");
                         state.adminSelectedWeek = "AUTO";
+                        state.pendingScrollToTodayAdmin = (state.adminSelectedBook !== "ALL");
                         renderAdminLessons();
                         return;
                     }

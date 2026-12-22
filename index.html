@@ -291,35 +291,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
         .mosque-date-wrap:focus-within>.mosque-date-face{visibility:hidden;}
         .sticky-portal-nav {
             position: sticky;
-            top: calc(var(--main-navbar-h, 118px));
-            z-index: 36;
-            background-color: #ffffff;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
-            isolation: isolate;
-        }
-        .sticky-lesson-mode-bar {
-            position: sticky;
-            top: calc(var(--main-navbar-h, 118px) + var(--portal-nav-h, 0px));
-            z-index: 34;
-            background-color: #ffffff;
-            box-shadow: 0 8px 20px rgba(6, 78, 59, 0.12);
-            isolation: isolate;
-            overflow: hidden;
-        }
-        #student-week-tabs-wrap,
-        #student-lessons-grid > *,
-        #admin-lessons-list > * {
-            position: relative;
-            z-index: 1;
-        }
-        #student-lessons-grid,
-        #admin-lessons-list {
-            position: relative;
-            z-index: 1;
-        }
-        #student-mobile-bottom-nav,
-        #admin-mobile-bottom-nav {
-            z-index: 42;
+            top: calc(var(--main-navbar-h, 118px) + 6px);
+            z-index: 35;
+            backdrop-filter: blur(8px);
+            background-color: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09);
         }
         @media print {
             body * {
@@ -575,6 +551,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
             </div>
         </div>
 
+        <!-- شريط تبويبات الكتب الأفقية (تمرير يمين/يسار) -->
+        <div class="bg-white rounded-2xl p-3.5 sm:p-4 shadow-sm border-2 border-slate-200 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-extrabold text-[#064E3B] shrink-0">📚 اختر المقرر والكتاب:</span>
+                <span class="text-[11px] font-bold text-slate-500">مرّر لاختيار كتابك</span>
+            </div>
+
+            <!-- تبويبات الكتب القابلة للتمرير أفقياً -->
+            <div id="student-lesson-mode-tabs" class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100"></div>
+            <div id="student-book-tabs" class="h-scroll-tabs gap-2 pb-0.5"></div>
+        </div>
+
         <!-- التبويبات الرئيسية للطالب على الشاشات الكبيرة (صف واحد أفقي واضح ومُبرز وثابت عند التمرير) -->
         <nav id="student-top-nav" class="hidden md:grid sticky-portal-nav p-2 rounded-2xl border-2 border-slate-200 grid-cols-4 gap-2">
             <button type="button" data-st-tab="lessons" class="st-tab-btn btn-tap py-3.5 px-3 rounded-xl font-extrabold text-sm sm:text-base bg-[#064E3B] text-white cursor-pointer flex items-center justify-center gap-2 shadow-sm">
@@ -596,16 +584,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 <span>درجاتي والشهري</span>
             </button>
         </nav>
-
-        <!-- شريط مثبت بالأعلى لخانة الدروس اليومية والأسبوعية وتبويبات الكتب -->
-        <div id="student-sticky-mode-wrap" class="sticky-lesson-mode-bar rounded-2xl p-2.5 sm:p-3.5 border-2 border-emerald-200 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-xs sm:text-sm font-extrabold text-[#064E3B] shrink-0">📚 الدروس اليومية والأسبوعية (اختر الكتاب):</span>
-                <span class="text-[11px] font-bold text-slate-500">مثبّت بالأعلى لسهولة التنقل</span>
-            </div>
-            <div id="student-lesson-mode-tabs" class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100"></div>
-            <div id="student-book-tabs" class="h-scroll-tabs gap-2 pb-0.5"></div>
-        </div>
         <!-- 1.1 تبويب الدروس العلمية -->
         <section id="st-panel-lessons" class="st-panel space-y-4">
             <div id="student-lessons-list-view" class="space-y-3.5">
@@ -1048,16 +1026,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         <!-- 2.1 تبويب إدارة الكتب والدروس اليومية والواجبات -->
         <section id="ad-panel-lessons" class="ad-panel hidden-view space-y-4">
-            <!-- شريط مثبت بالأعلى لخانة الدروس اليومية والأسبوعية وتبويبات الكتب للمدير -->
-            <div id="admin-sticky-mode-wrap" class="sticky-lesson-mode-bar p-3 rounded-2xl border-2 border-emerald-200 space-y-2.5">
-                <div id="admin-lesson-mode-tabs" class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100"></div>
-                <div id="admin-book-tabs" class="h-scroll-tabs gap-2 pb-0.5"></div>
-            </div>
-
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3.5">
+                <!-- شريط التبديل بين الدروس اليومية والدروس الأسبوعية -->
+                <div id="admin-lesson-mode-tabs" class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100"></div>
+
                 <!-- صف إدارة الكتب + أزرار الإضافة والحذف -->
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs sm:text-sm font-extrabold text-[#064E3B]">🛠️ أدوات إدارة الكتب والأسابيع:</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-[#064E3B]">📚 اختر الكتاب (تمرير يمين/يسار):</span>
                     <div class="flex flex-wrap items-center gap-1.5">
                         <button type="button" id="btn-admin-add-book" class="btn-tap px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-300 font-extrabold text-xs cursor-pointer">
                             + إضافة كتاب
@@ -1074,6 +1049,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         </label>
                     </div>
                 </div>
+
+                <!-- تبويبات الكتب الأفقية للمدير -->
+                <div id="admin-book-tabs" class="h-scroll-tabs gap-2 pb-0.5"></div>
 
                 <!-- تبويبات الأسابيع الأفقية + البحث + إضافة درس -->
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100">
@@ -3896,14 +3874,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var changed = false;
                 MOSQUE_WEEKLY_COURSES.forEach(function(c) {
                     var cb = dataObj.courseBooks && dataObj.courseBooks[c.id];
-                    if (cb && cb.deleted === true && c.id !== "fiqh" && c.id !== "unwan_hikam") {
+                    if (cb && cb.deleted === true) {
                         var idx = dataObj.books.indexOf(c.book);
                         if (idx !== -1) { dataObj.books.splice(idx, 1); changed = true; }
                         return;
-                    }
-                    if (cb && cb.deleted === true && (c.id === "fiqh" || c.id === "unwan_hikam")) {
-                        cb.deleted = false;
-                        changed = true;
                     }
                     if (!dataObj.books.includes(c.book)) { dataObj.books.push(c.book); changed = true; }
                 });
@@ -3921,7 +3895,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (typeof ensureTuhfaBuiltinLessons === "function" && ensureTuhfaBuiltinLessons(dataObj)) changed = true;
                 if (typeof ensureUnwanBuiltinLessons === "function" && ensureUnwanBuiltinLessons(dataObj)) changed = true;
                 if (typeof ensureAjurrumiyyaBuiltinLessons === "function" && ensureAjurrumiyyaBuiltinLessons(dataObj)) changed = true;
-                if (typeof ensureFiqhMuyassarBuiltinLessons === "function" && ensureFiqhMuyassarBuiltinLessons(dataObj)) changed = true;
                 return changed;
             }
 
@@ -4044,183 +4017,35 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
             }
 
-            function addDaysIso(isoStr, days) {
-                var dt = new Date(isoStr + "T12:00:00Z");
-                dt.setUTCDate(dt.getUTCDate() + days);
-                return dt.toISOString().slice(0, 10);
-            }
-
-            var UNWAN_7_WEEK_PLAN = [
-                { week: 1, pdfStart: 1,  pdfEnd: 12, topic: "المقدمة وترجمة الإمام البستي رحمه الله", matnRange: "مقدمة المنظومة وترجمة الناظم" },
-                { week: 2, pdfStart: 13, pdfEnd: 24, topic: "الأبيات 1–8 (حقيقة الدنيا والإحسان والصفح)", matnRange: "من «زيادة المرء في دنياه نقصان» إلى «وإن أساء مسيء فليكن لك في...»" },
-                { week: 3, pdfStart: 25, pdfEnd: 36, topic: "الأبيات 8–16 (الستر والعون والتقوى وفتنة المال)", matnRange: "من «وكن على الدهر معواناً لذي أمل» إلى «من كان للعقل سلطان عليه غدا»" },
-                { week: 4, pdfStart: 37, pdfEnd: 48, topic: "الأبيات 17–28 (الهوى وحصاد الشر والرفقة وطلاقة الوجه والرفق)", matnRange: "من «من مد طرفاً لفرط الجهل نحو هوى» إلى «صن حر وجهك لا تهتك غلالته»" },
-                { week: 5, pdfStart: 49, pdfEnd: 60, topic: "الأبيات 28–37 (صيانة الوجه والتقوى وحفظ السر وطباع الناس)", matnRange: "من «فإن لقيت عدواً فالقه أبداً» إلى «لا تخدشن بمطل وجه عارفة»" },
-                { week: 6, pdfStart: 61, pdfEnd: 72, topic: "الأبيات 37–50 (صفات المستشار والقناعة والحكمة والهجرة والعدل)", matnRange: "من «لا تستشر غير ندب حازم يقظ» إلى «ويا أخا الجهل لو أصبحت في لجج»" },
-                { week: 7, pdfStart: 73, pdfEnd: 84, topic: "الأبيات 51–59 (العلم وتقلب الأيام واغتنام الشباب والتوبة والخاتمة)", matnRange: "من «لا تحسبن سروراً دائماً أبداً» إلى «إن لم يصغها قريع الشعر حسان»" }
-            ];
-
-            function buildUnwan7WeekLessons(targetBookName) {
-                var bookName = targetBookName || "عنوان الحكم";
-                var startIso = "2026-12-24"; // الخميس القادم: 15 رجب 1448 هـ حتى آخر خميس في شعبان: 27 شعبان 1448 هـ
-                return UNWAN_7_WEEK_PLAN.map(function(p) {
-                    var isoDate = addDaysIso(startIso, (p.week - 1) * 7);
-                    var openIso = isoDate + "T06:00:00+03:00";
-                    var rawHijri = String(getHijriDateFormatted(isoDate) || "").replace(/^(?:الخميس|الجمعة|السبت|الأحد|الاثنين|الثلاثاء|الأربعاء)[،,\s]*/u, "").trim();
-                    var thursdayLabel = "الخميس " + rawHijri;
-                    return {
-                        id: "lesson_unwan_hikam_d" + p.week,
-                        published: true,
-                        forceShowNow: p.week === 1,
-                        homeworkNoDeadline: true,
-                        lessonScheduledAt: openIso,
-                        publishedAt: openIso,
-                        homeworkPublishedAt: openIso,
-                        homeworkScheduledAt: openIso,
-                        homeworkDueAt: "",
-                        deadlineDays: 0,
-                        book: bookName,
-                        title: "الأسبوع " + p.week + " (" + thursdayLabel + "): " + p.topic + " (ص " + p.pdfStart + "–" + p.pdfEnd + ")",
-                        dailyPortion: "المتن والشرح — " + p.matnRange + " (ص " + p.pdfStart + "–" + p.pdfEnd + ")",
-                        dayNumber: p.week,
-                        weekNumber: p.week,
-                        weekdayName: thursdayLabel,
-                        monthNumber: Math.ceil(p.week / 4),
-                        gregorianDate: isoDate,
-                        hijriDate: thursdayLabel,
-                        matnText: p.matnRange,
-                        matnPdfRef: "",
-                        matnPdfStartPage: p.pdfStart,
-                        matnPdfEndPage: p.pdfEnd,
-                        textContent: "مقرر الأسبوع " + p.week + " من شرح عنوان الحكم مع المتن (د. عبد المحسن القاسم):\n• الموضوع: " + p.topic + "\n• المتن المقرر: " + p.matnRange + "\n• الصفحات: من ص " + p.pdfStart + " إلى ص " + p.pdfEnd + " (12 صفحة بالتساوي).",
-                        pdfRef: "",
-                        pdfStartPage: p.pdfStart,
-                        pdfEndPage: p.pdfEnd,
-                        audioRef: "",
-                        videoRef: "",
-                        imageRef: "",
-                        views: [],
-                        homeworkQuestions: []
-                    };
-                });
-            }
-
             function ensureUnwanBuiltinLessons(dataObj) {
                 if (!dataObj || !Array.isArray(dataObj.lessons)) return false;
                 var bookName = "عنوان الحكم";
-                if (!Array.isArray(dataObj.books)) dataObj.books = [];
-                if (!dataObj.books.includes(bookName)) dataObj.books.push(bookName);
-                var generated = buildUnwan7WeekLessons(bookName);
-                var validIds = {};
-                generated.forEach(function(g) { validIds[g.id] = true; });
-                var beforeLen = dataObj.lessons.length;
-                dataObj.lessons = dataObj.lessons.filter(function(ex) {
-                    if (!ex) return false;
-                    if (ex.book === bookName && !validIds[ex.id]) return false;
-                    return true;
-                });
-                var changedCount = dataObj.lessons.length !== beforeLen ? 1 : 0;
+                var cb = dataObj.courseBooks && dataObj.courseBooks.unwan_hikam;
+                if (cb && cb.deleted === true) return false;
+                if (!Array.isArray(dataObj.books) || !dataObj.books.includes(bookName)) return false;
+                var deletedMap = dataObj.deletedBuiltinLessons || {};
+                var generated = buildUnwanTopicLessons(bookName);
+                var legacyDates = {
+                    lesson_unwan_hikam_d1: "2026-12-24",
+                    lesson_unwan_hikam_d2: "2026-12-31",
+                    lesson_unwan_hikam_d3: "2027-01-07",
+                    lesson_unwan_hikam_d4: "2027-01-14"
+                };
+                var changedCount = 0;
                 generated.forEach(function(gl) {
+                    if (deletedMap[gl.id]) return;
                     var existing = dataObj.lessons.find(function(ex) { return ex && ex.id === gl.id; });
                     if (!existing) {
                         dataObj.lessons.push(gl);
                         changedCount++;
-                    } else if (existing.gregorianDate !== gl.gregorianDate || existing.pdfStartPage !== gl.pdfStartPage || existing.pdfEndPage !== gl.pdfEndPage || existing.title !== gl.title || existing.weekdayName !== gl.weekdayName) {
+                    } else if (existing.gregorianDate === legacyDates[gl.id]) {
                         existing.gregorianDate = gl.gregorianDate;
+                        existing.hijriDate = gl.hijriDate;
                         existing.lessonScheduledAt = gl.lessonScheduledAt;
                         existing.publishedAt = gl.publishedAt;
                         existing.homeworkPublishedAt = gl.homeworkPublishedAt;
                         existing.homeworkScheduledAt = gl.homeworkScheduledAt;
-                        existing.hijriDate = gl.hijriDate;
-                        existing.weekdayName = gl.weekdayName;
-                        existing.weekNumber = gl.weekNumber;
-                        existing.dayNumber = gl.dayNumber;
-                        existing.pdfStartPage = gl.pdfStartPage;
-                        existing.pdfEndPage = gl.pdfEndPage;
-                        existing.matnPdfStartPage = gl.matnPdfStartPage;
-                        existing.matnPdfEndPage = gl.matnPdfEndPage;
-                        existing.dailyPortion = gl.dailyPortion;
-                        existing.monthNumber = gl.monthNumber;
-                        existing.title = gl.title;
                         if (gl.dayNumber === 1) existing.forceShowNow = true;
-                        changedCount++;
-                    }
-                });
-                return changedCount > 0;
-            }
-
-            function buildFiqhMuyassarLessons(targetBookName) {
-                var bookName = targetBookName || "الفقه الميسر";
-                var fiqhPdfUrl = encodeURI("./كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf");
-                var startPage = 44;
-                var endPage = 450;
-                var pagesPerWeek = 5;
-                var startIso = "2026-12-25"; // الجمعة القادمة: 16 رجب 1448 هـ
-                var list = [];
-                var week = 1;
-                for (var p = startPage; p <= endPage; p += pagesPerWeek) {
-                    var pEnd = Math.min(endPage, p + pagesPerWeek - 1);
-                    var isoDate = addDaysIso(startIso, (week - 1) * 7);
-                    var openIso = isoDate + "T06:00:00+03:00";
-                    var rawHijriFri = String(getHijriDateFormatted(isoDate) || "").replace(/^(?:الخميس|الجمعة|السبت|الأحد|الاثنين|الثلاثاء|الأربعاء)[،,\s]*/u, "").trim();
-                    var fridayLabel = "الجمعة " + rawHijriFri;
-                    list.push({
-                        id: "lesson_fiqh_muyassar_w" + week,
-                        published: true,
-                        forceShowNow: week === 1,
-                        homeworkNoDeadline: true,
-                        lessonScheduledAt: openIso,
-                        publishedAt: openIso,
-                        homeworkPublishedAt: openIso,
-                        homeworkScheduledAt: openIso,
-                        homeworkDueAt: "",
-                        deadlineDays: 0,
-                        book: bookName,
-                        title: "الأسبوع " + week + " (" + fridayLabel + "): الفقه الميسر (ص " + p + "–" + pEnd + ")",
-                        dailyPortion: "كتاب الفقه الميسر في ضوء الكتاب والسنة — من ص " + p + " إلى ص " + pEnd,
-                        dayNumber: week,
-                        weekNumber: week,
-                        weekdayName: fridayLabel,
-                        monthNumber: Math.ceil(week / 4),
-                        gregorianDate: isoDate,
-                        hijriDate: fridayLabel,
-                        matnText: "",
-                        matnPdfRef: "",
-                        matnPdfStartPage: p,
-                        matnPdfEndPage: pEnd,
-                        textContent: "مقرر الأسبوع " + week + " من كتاب «الفقه الميسر في ضوء الكتاب والسنة»:\n• الصفحات المقررة: من ص " + p + " إلى ص " + pEnd + ".\n• موعد الدرس: " + fridayLabel + ".",
-                        pdfRef: fiqhPdfUrl,
-                        pdfStartPage: p,
-                        pdfEndPage: pEnd,
-                        audioRef: "",
-                        videoRef: "",
-                        imageRef: "",
-                        views: [],
-                        homeworkQuestions: []
-                    });
-                    week++;
-                }
-                return list;
-            }
-
-            function ensureFiqhMuyassarBuiltinLessons(dataObj) {
-                if (!dataObj || !Array.isArray(dataObj.lessons)) return false;
-                var bookName = "الفقه الميسر";
-                if (dataObj.courseBooks && dataObj.courseBooks.fiqh && dataObj.courseBooks.fiqh.deleted === true) {
-                    dataObj.courseBooks.fiqh.deleted = false;
-                }
-                if (!Array.isArray(dataObj.books)) dataObj.books = [];
-                if (!dataObj.books.includes(bookName)) dataObj.books.push(bookName);
-                var generated = buildFiqhMuyassarLessons(bookName);
-                var encodedRef = encodeURI("./كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf");
-                var changedCount = 0;
-                generated.forEach(function(gl) {
-                    var existing = dataObj.lessons.find(function(ex) { return ex && ex.id === gl.id; });
-                    if (!existing) {
-                        dataObj.lessons.push(gl);
-                        changedCount++;
-                    } else if (!existing.pdfRef || existing.pdfRef === "./كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf") {
-                        existing.pdfRef = encodedRef;
                         changedCount++;
                     }
                 });

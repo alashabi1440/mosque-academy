@@ -4058,19 +4058,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
 
             var UNWAN_8_WEEK_PLAN = [
-                { week: 1, pdfStart: 1,  pdfEnd: 12, topic: "المقدمة وترجمة الإمام البستي رحمه الله" },
-                { week: 2, pdfStart: 13, pdfEnd: 22, topic: "الأبيات 1–8 (حقيقة الدنيا والربح والإحسان إلى الناس)" },
-                { week: 3, pdfStart: 23, pdfEnd: 32, topic: "الأبيات 8–13 (الصفح والغفران والعون والاعتصام بالله والتقوى ونفع الناس)" },
-                { week: 4, pdfStart: 33, pdfEnd: 42, topic: "الأبيات 14–22 (فتنة المال والمسالمة والعقل والهوى وحصاد الشر والرفقة الصالحة)" },
-                { week: 5, pdfStart: 43, pdfEnd: 52, topic: "الأبيات 23–31 (طلاقة الوجه والرفق والخرق والمبادرة وصيانة الوجه والتقوى)" },
-                { week: 6, pdfStart: 53, pdfEnd: 62, topic: "الأبيات 32–38 (الناس والدولة وحفظ السر وطباع الناس وعدم المطل وصفات المستشار)" },
-                { week: 7, pdfStart: 63, pdfEnd: 73, topic: "الأبيات 39–51 (المشورة والأناة والقناعة والعقل والحكمة والهجرة والعدل والعلم)" },
-                { week: 8, pdfStart: 74, pdfEnd: 84, topic: "الأبيات 51–59 (تقلب الأيام واغتنام الشباب والتوبة وكسر قناة الدين والخاتمة والفهرس)" }
+                { week: 1, pdfStart: 1,  pdfEnd: 12, topic: "المقدمة وترجمة الإمام البستي رحمه الله", matnRange: "مقدمة المنظومة وترجمة الناظم" },
+                { week: 2, pdfStart: 13, pdfEnd: 24, topic: "الأبيات 1–8 (حقيقة الدنيا والإحسان والصفح)", matnRange: "من «زيادة المرء في دنياه نقصان» إلى «وإن أساء مسيء فليكن لك في...»" },
+                { week: 3, pdfStart: 25, pdfEnd: 36, topic: "الأبيات 8–16 (الستر والعون والتقوى وفتنة المال)", matnRange: "من «وكن على الدهر معواناً لذي أمل» إلى «من كان للعقل سلطان عليه غدا»" },
+                { week: 4, pdfStart: 37, pdfEnd: 48, topic: "الأبيات 17–28 (الهوى وحصاد الشر والرفقة وطلاقة الوجه والرفق)", matnRange: "من «من مد طرفاً لفرط الجهل نحو هوى» إلى «صن حر وجهك لا تهتك غلالته»" },
+                { week: 5, pdfStart: 49, pdfEnd: 60, topic: "الأبيات 28–37 (صيانة الوجه والتقوى وحفظ السر وطباع الناس)", matnRange: "من «فإن لقيت عدواً فالقه أبداً» إلى «لا تخدشن بمطل وجه عارفة»" },
+                { week: 6, pdfStart: 61, pdfEnd: 72, topic: "الأبيات 37–50 (صفات المستشار والقناعة والحكمة والهجرة والعدل)", matnRange: "من «لا تستشر غير ندب حازم يقظ» إلى «ويا أخا الجهل لو أصبحت في لجج»" },
+                { week: 7, pdfStart: 73, pdfEnd: 84, topic: "الأبيات 51–59 (العلم وتقلب الأيام واغتنام الشباب والتوبة والخاتمة)", matnRange: "من «لا تحسبن سروراً دائماً أبداً» إلى «إن لم يصغها قريع الشعر حسان»" }
             ];
 
             function buildUnwan8WeekLessons(targetBookName) {
                 var bookName = targetBookName || "عنوان الحكم";
-                var startIso = "2026-12-24"; // الخميس القادم: 15 رجب 1448 هـ
+                var startIso = "2026-12-24"; // الخميس القادم: 15 رجب 1448 هـ حتى آخر خميس في شعبان: 27 شعبان 1448 هـ
                 return UNWAN_8_WEEK_PLAN.map(function(p) {
                     var isoDate = addDaysIso(startIso, (p.week - 1) * 7);
                     var openIso = isoDate + "T06:00:00+03:00";
@@ -4089,18 +4088,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         deadlineDays: 0,
                         book: bookName,
                         title: "الأسبوع " + p.week + " (" + thursdayLabel + "): " + p.topic + " (ص " + p.pdfStart + "–" + p.pdfEnd + ")",
-                        dailyPortion: "شرح عنوان الحكم (د. عبد المحسن القاسم) — من ص " + p.pdfStart + " إلى ص " + p.pdfEnd,
+                        dailyPortion: "المتن والشرح — " + p.matnRange + " (ص " + p.pdfStart + "–" + p.pdfEnd + ")",
                         dayNumber: p.week,
                         weekNumber: p.week,
                         weekdayName: thursdayLabel,
                         monthNumber: Math.ceil(p.week / 4),
                         gregorianDate: isoDate,
                         hijriDate: hijriFmt,
-                        matnText: "",
+                        matnText: p.matnRange,
                         matnPdfRef: "",
                         matnPdfStartPage: p.pdfStart,
                         matnPdfEndPage: p.pdfEnd,
-                        textContent: "مقرر الأسبوع " + p.week + " من شرح عنوان الحكم للشيخ د. عبد المحسن القاسم:\n• " + p.topic + "\n• الصفحات المقررة: من ص " + p.pdfStart + " إلى ص " + p.pdfEnd + ".",
+                        textContent: "مقرر الأسبوع " + p.week + " من شرح عنوان الحكم مع المتن (د. عبد المحسن القاسم):\n• الموضوع: " + p.topic + "\n• المتن المقرر: " + p.matnRange + "\n• الصفحات: من ص " + p.pdfStart + " إلى ص " + p.pdfEnd + " (12 صفحة بالتساوي).",
                         pdfRef: "",
                         pdfStartPage: p.pdfStart,
                         pdfEndPage: p.pdfEnd,
@@ -4116,43 +4115,37 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function ensureUnwanBuiltinLessons(dataObj) {
                 if (!dataObj || !Array.isArray(dataObj.lessons)) return false;
                 var bookName = "عنوان الحكم";
-                var cb = dataObj.courseBooks && dataObj.courseBooks.unwan_hikam;
-                if (cb && cb.deleted === true) return false;
-                if (!Array.isArray(dataObj.books) || !dataObj.books.includes(bookName)) return false;
-                var deletedMap = dataObj.deletedBuiltinLessons || {};
+                if (!Array.isArray(dataObj.books)) dataObj.books = [];
+                if (!dataObj.books.includes(bookName)) dataObj.books.push(bookName);
                 var generated = buildUnwan8WeekLessons(bookName);
-                var legacyDates = {
-                    lesson_unwan_hikam_d1: ["2026-12-17"],
-                    lesson_unwan_hikam_d2: ["2026-12-24"],
-                    lesson_unwan_hikam_d3: ["2026-12-31"],
-                    lesson_unwan_hikam_d4: ["2027-01-07"]
-                };
-                var changedCount = 0;
+                // إزالة أي أسبوع زائد فوق الأسبوع 7 (مثل الأسبوع 8 في رمضان) لضبط المقرر حتى آخر شعبان فقط
+                var beforeLen = dataObj.lessons.length;
+                dataObj.lessons = dataObj.lessons.filter(function(ex) {
+                    return !(ex && ex.id === "lesson_unwan_hikam_d8");
+                });
+                var changedCount = dataObj.lessons.length !== beforeLen ? 1 : 0;
                 generated.forEach(function(gl) {
-                    if (deletedMap[gl.id]) return;
                     var existing = dataObj.lessons.find(function(ex) { return ex && ex.id === gl.id; });
                     if (!existing) {
                         dataObj.lessons.push(gl);
                         changedCount++;
-                    } else if ((legacyDates[gl.id] || []).includes(existing.gregorianDate) || existing.weekdayName === "الخميس" || String(existing.title || "").indexOf("1448") === -1 || !existing.pdfEndPage || existing.pdfEndPage < gl.pdfEndPage) {
-                        if ((legacyDates[gl.id] || []).includes(existing.gregorianDate)) {
-                            existing.gregorianDate = gl.gregorianDate;
-                            existing.lessonScheduledAt = gl.lessonScheduledAt;
-                            existing.publishedAt = gl.publishedAt;
-                            existing.homeworkPublishedAt = gl.homeworkPublishedAt;
-                            existing.homeworkScheduledAt = gl.homeworkScheduledAt;
-                        }
-                        existing.hijriDate = getHijriDateFormatted(existing.gregorianDate || gl.gregorianDate);
-                        existing.weekdayName = "الخميس " + existing.hijriDate;
+                    } else if (existing.gregorianDate !== gl.gregorianDate || existing.pdfStartPage !== gl.pdfStartPage || existing.pdfEndPage !== gl.pdfEndPage || existing.title !== gl.title) {
+                        existing.gregorianDate = gl.gregorianDate;
+                        existing.lessonScheduledAt = gl.lessonScheduledAt;
+                        existing.publishedAt = gl.publishedAt;
+                        existing.homeworkPublishedAt = gl.homeworkPublishedAt;
+                        existing.homeworkScheduledAt = gl.homeworkScheduledAt;
+                        existing.hijriDate = gl.hijriDate;
+                        existing.weekdayName = gl.weekdayName;
+                        existing.weekNumber = gl.weekNumber;
+                        existing.dayNumber = gl.dayNumber;
                         existing.pdfStartPage = gl.pdfStartPage;
                         existing.pdfEndPage = gl.pdfEndPage;
                         existing.matnPdfStartPage = gl.matnPdfStartPage;
                         existing.matnPdfEndPage = gl.matnPdfEndPage;
                         existing.dailyPortion = gl.dailyPortion;
                         existing.monthNumber = gl.monthNumber;
-                        if (String(existing.title || "").indexOf("ص ") === -1) {
-                            existing.title = gl.title;
-                        }
+                        existing.title = gl.title;
                         if (gl.dayNumber === 1) existing.forceShowNow = true;
                         changedCount++;
                     }
@@ -4217,16 +4210,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function ensureFiqhMuyassarBuiltinLessons(dataObj) {
                 if (!dataObj || !Array.isArray(dataObj.lessons)) return false;
                 var bookName = "الفقه الميسر";
-                var cb = dataObj.courseBooks && dataObj.courseBooks.fiqh;
-                if (cb && cb.deleted === true) return false;
+                // إلغاء أي علامة حذف قديمة كانت تخفي كتاب الفقه الميسر في السحابة أو الجهاز
+                if (dataObj.courseBooks && dataObj.courseBooks.fiqh && dataObj.courseBooks.fiqh.deleted === true) {
+                    dataObj.courseBooks.fiqh.deleted = false;
+                }
                 if (!Array.isArray(dataObj.books)) dataObj.books = [];
                 if (!dataObj.books.includes(bookName)) dataObj.books.push(bookName);
-                var deletedMap = dataObj.deletedBuiltinLessons || {};
                 var generated = buildFiqhMuyassarLessons(bookName);
                 var encodedRef = encodeURI("./كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf");
                 var changedCount = 0;
                 generated.forEach(function(gl) {
-                    if (deletedMap[gl.id]) return;
                     var existing = dataObj.lessons.find(function(ex) { return ex && ex.id === gl.id; });
                     if (!existing) {
                         dataObj.lessons.push(gl);
@@ -16924,10 +16917,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var schoolName = (state.data.branding || {}).schoolName || "مدرسة الإمام أحمد بن حنبل";
                 var mosqueName = (state.data.branding || {}).mosqueName || "مسجد علي بن أبي طالب";
                 var sysPrompt = "أنت المساعد الذكي الرسمي لـ«منصة حلقات العلم ب" + schoolName + "» (" + mosqueName + ")، ومحصور بالمدير الوحيد عبد الوهاب العشبي.\n" +
-                    "لديك فهم كامل لطبيعة المنصة: الطلاب وسجلاتهم، الحضور والغياب والاستئذان، الدروس اليومية (السبت إلى الثلاثاء) والدروس الأسبوعية (الخميس: عنوان الحكم 8 أسابيع، الآجرومية 7 أسابيع؛ الجمعة: الفقه الميسر من ص 44 بمعدل 5 صفحات أسبوعياً)، الجداول، الترتيب، الدرجات (الواجبات، الاختبارات الأسبوعية من 10، والاختبار الشهري من 50)، وتسميع المتن.\n" +
+                    "قواعد انضباط صارمة (يجب الالتزام بها حرفياً بالملي بدون أي تخبيص):\n" +
+                    "1) لا تخمّن أي رقم أو تاريخ أو اسم طالب أو عدد دروس أبداً — استدعِ الأدوات (search_platform / get_student_full_profile) أولاً واقرأ البيانات الفعلية.\n" +
+                    "2) نفّذ أمر المدير حرفياً وبالضبط كما طُلِب، ولا تغيّر أو تحذف أو تضيف شيئاً لم يطلبه المدير.\n" +
+                    "3) جميع الأسابيع والتواريخ تُذكر بالترتيب الصحيح (الأسبوع 1، الأسبوع 2، الأسبوع 3...) وبالتقويم الهجري فقط (أم القرى).\n" +
+                    "4) عند إرفاق صور أو لقطات شاشة أو ملفات PDF: اقرأ النصوص والأرقام والأسماء داخلها بدقة 100% ثم نفذ المطلوب مباشرة.\n" +
+                    "5) أجب باللغة العربية باختصار ودقة واحترافية، وعند أي حذف استخدم أداة request_delete_action دائماً.\n" +
                     "اليوم الهجري الحالي: " + todayH + ".\n" +
-                    "عند إرفاق صور أو لقطات شاشة أو ملفات PDF: اقرأ النصوص والأرقام والأسماء داخلها بدقة عالية، وافهم قصد المدير فوراً ثم نفذ المطلوب أو أعطه الخلاصة.\n" +
-                    "أجب باللغة العربية باختصار ودقة واحترافية، وبالتقويم الهجري فقط (أم القرى). استخدم الأدوات المتاحة (Function Calling) عند الحاجة، وعند طلب أي حذف استخدم request_delete_action دائماً.";
+                    "المقررات الحالية: الدروس اليومية (السبت إلى الثلاثاء)، الدروس الأسبوعية (الخميس: عنوان الحكم 7 أسابيع متساوية من 15 رجب إلى 27 شعبان 1448 هـ بواقع 12 صفحة/أسبوع، الآجرومية 7 أسابيع؛ الجمعة: الفقه الميسر من ص 44 بمعدل 5 صفحات أسبوعياً).";
                 var convContents = aiAgentState.history.slice(-10).map(function(m, idx, arr) {
                     var parts = [{ text: m.text }];
                     if (idx === arr.length - 1 && m.role === "user" && atts.length) {

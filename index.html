@@ -5765,6 +5765,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
             }
 
+            var _cloudConnectWatchdog = null;
             async function initFirebaseCloud() {
                 if (state.cloudConnected || _firebaseInitInFlight) return;
                 if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -5774,15 +5775,28 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 }
                 _firebaseInitInFlight = true;
                 try {
-                    var appMod = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-                    var fsMod = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-                    var authMod = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+                    setCloudStatusPill("جاري التحقق من الاتصال...", "saving");
+                    var mods = await Promise.all([
+                        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+                        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"),
+                        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js")
+                    ]);
+                    var appMod = mods[0], fsMod = mods[1], authMod = mods[2];
 
                     var existing = appMod.getApps();
                     for (var i = 0; i < existing.length; i++) await appMod.deleteApp(existing[i]);
 
                     var app = appMod.initializeApp(FIREBASE_CONFIG);
-                    var db = fsMod.getFirestore(app);
+                    var db;
+                    if (typeof fsMod.initializeFirestore === "function") {
+                        try {
+                            db = fsMod.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+                        } catch (_) {
+                            db = fsMod.getFirestore(app);
+                        }
+                    } else {
+                        db = fsMod.getFirestore(app);
+                    }
                     var auth = authMod.getAuth(app);
 
                     state.fbApp = app;
@@ -5792,36 +5806,54 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     state.fbAuth = authMod;
                     state.cloudConnected = true;
 
-                    setCloudStatusPill("جاري التحقق من الاتصال...", "saving");
-
-                    // انتظار جاهزية حالة مصادقة Firebase قبل قراءة Firestore
+                    // انتظار قصير لجاهزية حالة المصادقة المحلية قبل فتح الاتصال
                     if (typeof auth.authStateReady === "function") {
                         try {
                             await Promise.race([
                                 auth.authStateReady(),
-                                new Promise(function(r) { setTimeout(r, 2000); })
+                                new Promise(function(r) { setTimeout(r, 800); })
                             ]);
                         } catch (_) {}
                     }
 
-                    // معالجة العودة من تسجيل جوجل عبر Redirect إن وجدت
-                    try {
-                        var pendingRole = "";
-                        try { pendingRole = sessionStorage.getItem("mosque_pending_google_role") || ""; } catch (se) {}
-                        var redirRes = await authMod.getRedirectResult(auth);
-                        if (redirRes && redirRes.user && redirRes.user.email) {
-                            try { sessionStorage.removeItem("mosque_pending_google_role"); } catch (se2) {}
-                            await processGoogleSignedInUser(
-                                pendingRole === "admin" ? "admin" : "student",
-                                redirRes.user.displayName || "",
-                                redirRes.user.email
-                            );
-                        }
-                    } catch (reErr) {
-                        try { sessionStorage.removeItem("mosque_pending_google_role"); } catch (se3) {}
-                    }
-
+                    // الاتصال الفوري بالسحابة بدون انتظار getRedirectResult
                     attachCloudSnapshot();
+                    if (readOutbox().length) flushCloudOutbox();
+                    else pullLatestFromCloud(true);
+
+                    // مهلة أمان حتى لا تبقى الشارة معلقة على "جاري التحقق من الاتصال..."
+                    if (_cloudConnectWatchdog) clearTimeout(_cloudConnectWatchdog);
+                    _cloudConnectWatchdog = setTimeout(function() {
+                        _cloudConnectWatchdog = null;
+                        if (state.cloudConnected && !state.initialCloudSynced && !state.lastCloudErrorCode && !activeFlush) {
+                            pullLatestFromCloud(true).then(function(ok) {
+                                if (!ok && !state.initialCloudSynced && !state.lastCloudErrorCode) {
+                                    setCloudStatusPill("بطء في الاتصال بالسحابة • اضغط للمحاولة", "local");
+                                }
+                            });
+                        }
+                    }, 8000);
+
+                    // معالجة العودة من تسجيل جوجل عبر Redirect فقط إذا وُجد طلب معلق (وبشكل غير حاجز)
+                    var pendingRole = "";
+                    try { pendingRole = sessionStorage.getItem("mosque_pending_google_role") || ""; } catch (se) {}
+                    if (pendingRole && typeof authMod.getRedirectResult === "function") {
+                        Promise.race([
+                            authMod.getRedirectResult(auth),
+                            new Promise(function(_, rej) { setTimeout(function() { rej(new Error("redirect-timeout")); }, 4000); })
+                        ]).then(function(redirRes) {
+                            try { sessionStorage.removeItem("mosque_pending_google_role"); } catch (se2) {}
+                            if (redirRes && redirRes.user && redirRes.user.email) {
+                                processGoogleSignedInUser(
+                                    pendingRole === "admin" ? "admin" : "student",
+                                    redirRes.user.displayName || "",
+                                    redirRes.user.email
+                                );
+                            }
+                        }).catch(function() {
+                            try { sessionStorage.removeItem("mosque_pending_google_role"); } catch (se3) {}
+                        });
+                    }
 
                     if (typeof authMod.onAuthStateChanged === "function") {
                         authMod.onAuthStateChanged(auth, function(u) {
@@ -5866,7 +5898,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             }
                         });
                     }
-                    if (readOutbox().length) flushCloudOutbox();
                 } catch (e) {
                     setCloudStatusPill(navigator.onLine === false ? "بدون إنترنت • حفظ على الهاتف ✓" : "وضع محلي • حفظ على الهاتف ✓", "local");
                     updateOfflineBanner();
@@ -10716,7 +10747,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if(!r&&(!Array.isArray(e.questions)||!e.questions.length))return;
                     if(!mosqueEligibleAssessment(st,book,e,r))return;
                     var kind=e.type==="monthly"?"mo":"wk",mx=r?(typeof r.gradeMax==="number"?r.gradeMax:kind==="mo"?50:10):mosqueV5Grade(kind==="mo"?"monthlyExam":"weeklyExam");
-                    rows.push({kind:kind,title:e.title,book:book,date:mosqueAssessmentDate(e)||mosqueIso(r&&r.submittedAt),week:Number(e.periodNumber)||1,month:kind==="mo"?Number(e.periodNumber)||1:Math.ceil((Number(e.periodNumber)||1)/4),earned:r&&Number(r.total)>0?Math.round(Number(r.score)/Number(r.total)*mx*10)/10:0,max:mx,done:!!r});
+                    rows.push({kind:kind,id:e.id,title:e.title,book:book,date:mosqueAssessmentDate(e)||mosqueIso(r&&r.submittedAt),week:Number(e.periodNumber)||1,month:kind==="mo"?Number(e.periodNumber)||1:Math.ceil((Number(e.periodNumber)||1)/4),earned:r&&Number(r.total)>0?Math.round(Number(r.score)/Number(r.total)*mx*10)/10:0,max:mx,done:!!r});
                 });
                 // Preserve orphan & manual monthly exam submissions in the grade report; never erase awarded points solely because metadata changed.
                 Object.entries(st.homeworkResults||{}).forEach(function(p){var r=p[1];if(r&&r.book===book&&!lessons.some(function(l){return l.id===p[0];}))rows.push({kind:"hw",title:r.title||"واجب سابق",book:book,date:mosqueIso(r.submittedAt),week:Number(r.weekNumber)||1,month:Number(r.monthNumber)||1,earned:Number(r.score)||0,max:Number(r.total)||0,done:true});});
@@ -12345,7 +12376,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     return '<div class="grid grid-cols-2 gap-2">'+mosqueDetailCard("الاختبارات المكتملة",filtered.filter(function(r){return r.done;}).length+" / "+filtered.length)+mosqueDetailCard("المحصلة",formatScoreNum(filtered.reduce(function(n,r){return n+r.earned;},0))+" / "+formatScoreNum(filtered.reduce(function(n,r){return n+r.max;},0)))+'</div>' +
                         manualMonthlyQuickBtns +
                         '<div class="space-y-2">'+(filtered.sort(function(x,y){return String(y.date).localeCompare(String(x.date));}).map(function(r){
-                        return line(r.title,esc(mosqueBookTitle(r.book))+" • "+mosqueDetailDate(r.date)+" • "+(r.done?"تم التسليم":"لم يُسلّم"),formatScoreNum(r.earned)+" / "+formatScoreNum(r.max));
+                        var delExBtn = (r.done && r.id && st.examResults && Object.prototype.hasOwnProperty.call(st.examResults, r.id))
+                            ? '<div class="mt-1.5"><button type="button" data-delete-student-exam-result="'+esc(stIdentHw)+'|'+esc(r.id)+'" class="btn-tap px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-extrabold text-[11px] cursor-pointer">🗑️ حذف الحل (ليحله مجدداً)</button></div>'
+                            : '';
+                        return line(r.title,esc(mosqueBookTitle(r.book))+" • "+mosqueDetailDate(r.date)+" • "+(r.done?"تم التسليم":"لم يُسلّم")+delExBtn,formatScoreNum(r.earned)+" / "+formatScoreNum(r.max));
                     }).join("")||empty)+'</div><button type="button" data-st-detail-tab="answers" class="btn-tap px-3 py-2 bg-emerald-50 text-[#064E3B] rounded-xl border font-bold text-xs cursor-pointer">تفاصيل الإجابات</button>';
                 }
                 if(kind==="periods"){
@@ -12464,7 +12498,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
                             var delBtnHtml = item.map === "homeworkResults"
                                 ? '<button type="button" data-delete-student-hw-result="' + esc(stIdentAns) + '|' + esc(item.id) + '" class="btn-tap mt-1.5 px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-extrabold text-[11px] cursor-pointer">🗑️ حذف الحل (ليحله مجدداً)</button>'
-                                : '';
+                                : (item.map === "examResults"
+                                    ? '<button type="button" data-delete-student-exam-result="' + esc(stIdentAns) + '|' + esc(item.id) + '" class="btn-tap mt-1.5 px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-extrabold text-[11px] cursor-pointer">🗑️ حذف الحل (ليحله مجدداً)</button>'
+                                    : '');
 
                             return '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">' +
                                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
@@ -15643,6 +15679,40 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         renderAdminOverview();
                         renderInspectedStudentModal(stDh.email, state.inspectedDetailTab || "homework");
                         notify("تم حذف حل الطالب لهذا الواجب ✓ يمكنه الآن حله من جديد" + (dlExpiredNote ? " (تذكّر تمديد المهلة إذا كانت منتهية)" : ""), "success");
+                        return;
+                    }
+
+                    var delExamResBtn = e.target.closest("[data-delete-student-exam-result]");
+                    if (delExamResBtn) {
+                        if (!state.session || state.session.role !== "admin") return;
+                        var dep = delExamResBtn.getAttribute("data-delete-student-exam-result").split("|");
+                        var deIdent = dep[0], deExamId = dep.slice(1).join("|");
+                        var foundDe = resolveStudentEntry(deIdent);
+                        var stDe = foundDe && foundDe.student;
+                        var skDe = (foundDe && foundDe.key) || (stDe && getStudentStorageKey(stDe));
+                        if (!stDe || !skDe || !stDe.examResults || !Object.prototype.hasOwnProperty.call(stDe.examResults, deExamId)) return;
+                        var oldExRec = stDe.examResults[deExamId];
+                        var examObj = (state.data.exams || []).find(function(x) { return x && x.id === deExamId; });
+                        var exTitle = (examObj && examObj.title) || (oldExRec && oldExRec.title) || "الاختبار";
+                        var okDelEx = await showDialog({
+                            title: "حذف حل الاختبار وإتاحة الحل مجدداً",
+                            message: "هل تريد حذف حل/درجة الطالب («" + (stDe.name || stDe.email) + "») لاختبار «" + exTitle + "» (الدرجة الحالية: " + oldExRec.score + "/" + oldExRec.total + ") كأنه لم يحله ليتمكن من حله من جديد؟",
+                            confirmText: "نعم، حذف الحل"
+                        });
+                        if (!okDelEx || !state.session || state.session.role !== "admin") return;
+                        foundDe = resolveStudentEntry(skDe);
+                        stDe = foundDe && foundDe.student;
+                        if (!stDe) return;
+                        var clearedExAt = Date.now();
+                        if (stDe.examResults) delete stDe.examResults[deExamId];
+                        stDe._clearedResults = stDe._clearedResults || {};
+                        stDe._clearedResults["examResults:" + deExamId] = clearedExAt;
+                        saveLocalState();
+                        queueCloudOps([{ kind: "admin-set-result", key: foundDe.key, map: "examResults", target: deExamId, record: null, clearedAt: clearedExAt }]);
+                        renderAdminStudentsSection();
+                        renderAdminOverview();
+                        renderInspectedStudentModal(stDe.email, state.inspectedDetailTab || "exams");
+                        notify("تم حذف حل الطالب لهذا الاختبار ✓ يمكنه الآن حله من جديد", "success");
                         return;
                     }
 

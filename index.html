@@ -4162,6 +4162,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
             function buildFiqhMuyassarLessons(targetBookName) {
                 var bookName = targetBookName || "الفقه الميسر";
+                var fiqhPdfUrl = encodeURI("./كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf");
                 var startPage = 44;
                 var endPage = 450; // إجمالي صفحات ملف كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf
                 var pagesPerWeek = 5;
@@ -4199,7 +4200,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         matnPdfStartPage: p,
                         matnPdfEndPage: pEnd,
                         textContent: "مقرر الأسبوع " + week + " من كتاب «الفقه الميسر في ضوء الكتاب والسنة»:\n• الصفحات المقررة: من ص " + p + " إلى ص " + pEnd + ".\n• موعد الدرس: " + fridayLabel + ".",
-                        pdfRef: "./كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf",
+                        pdfRef: fiqhPdfUrl,
                         pdfStartPage: p,
                         pdfEndPage: pEnd,
                         audioRef: "",
@@ -4218,14 +4219,20 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var bookName = "الفقه الميسر";
                 var cb = dataObj.courseBooks && dataObj.courseBooks.fiqh;
                 if (cb && cb.deleted === true) return false;
-                if (!Array.isArray(dataObj.books) || !dataObj.books.includes(bookName)) return false;
+                if (!Array.isArray(dataObj.books)) dataObj.books = [];
+                if (!dataObj.books.includes(bookName)) dataObj.books.push(bookName);
                 var deletedMap = dataObj.deletedBuiltinLessons || {};
                 var generated = buildFiqhMuyassarLessons(bookName);
+                var encodedRef = encodeURI("./كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf");
                 var changedCount = 0;
                 generated.forEach(function(gl) {
                     if (deletedMap[gl.id]) return;
-                    if (!dataObj.lessons.some(function(ex) { return ex && ex.id === gl.id; })) {
+                    var existing = dataObj.lessons.find(function(ex) { return ex && ex.id === gl.id; });
+                    if (!existing) {
                         dataObj.lessons.push(gl);
+                        changedCount++;
+                    } else if (!existing.pdfRef || existing.pdfRef === "./كتاب_الفقه_الميسر_في_ضوء_الكتاب.pdf") {
+                        existing.pdfRef = encodedRef;
                         changedCount++;
                     }
                 });
@@ -16218,9 +16225,125 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 recognition: null,
                 voiceBaseText: "",
                 voiceFinalText: "",
+                attachments: [],
                 history: [],
                 pendingDeletes: {}
             };
+
+            function renderAiAgentAttachmentsPreview() {
+                var box = document.getElementById("ai-agent-attachments-preview");
+                if (!box) return;
+                var list = aiAgentState.attachments || [];
+                if (!list.length) {
+                    box.classList.add("hidden-view");
+                    box.innerHTML = "";
+                    return;
+                }
+                box.classList.remove("hidden-view");
+                box.innerHTML = list.map(function(att, idx) {
+                    var isImg = att.mimeType && att.mimeType.indexOf("image/") === 0;
+                    var thumb = isImg
+                        ? '<img src="' + att.previewUrl + '" alt="' + esc(att.name) + '" class="w-10 h-10 rounded-lg object-cover border border-emerald-200 shrink-0">'
+                        : '<div class="w-10 h-10 rounded-lg bg-red-100 text-red-700 border border-red-200 flex items-center justify-center text-xs font-black shrink-0">PDF</div>';
+                    var sizeKb = Math.max(1, Math.round((att.size || 0) / 1024));
+                    return '<div class="relative flex items-center gap-2 bg-white border border-emerald-300 rounded-xl p-1.5 pr-1.5 pl-6 max-w-[200px] shadow-xs">' +
+                        thumb +
+                        '<div class="min-w-0 text-[10px] leading-tight">' +
+                            '<p class="font-extrabold text-slate-800 truncate">' + esc(att.name) + '</p>' +
+                            '<p class="font-bold text-slate-500">' + sizeKb + ' KB</p>' +
+                        '</div>' +
+                        '<button type="button" data-ai-remove-att="' + idx + '" aria-label="إزالة المرفق" class="absolute top-1 left-1 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center cursor-pointer">×</button>' +
+                    '</div>';
+                }).join("");
+            }
+
+            function handleAiAgentFileSelect(fileList) {
+                if (!fileList || !fileList.length) return;
+                var allowed = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
+                Array.from(fileList).forEach(function(file) {
+                    var mime = file.type || (file.name && /\.pdf$/i.test(file.name) ? "application/pdf" : "");
+                    if (!allowed.includes(mime)) {
+                        notify("نوع الملف غير مدعوم (" + (file.name || "") + "). المسموح: PNG, JPG, WebP, PDF", "error");
+                        return;
+                    }
+                    if (file.size > 12 * 1024 * 1024) {
+                        notify("حجم الملف كبير جداً (الحد الأقصى 12 ميجابايت): " + file.name, "error");
+                        return;
+                    }
+                    var reader = new FileReader();
+                    reader.onload = function(ev) {
+                        var dataUrl = String((ev && ev.target && ev.target.result) || "");
+                        var commaIdx = dataUrl.indexOf(",");
+                        if (commaIdx === -1) return;
+                        var base64Data = dataUrl.slice(commaIdx + 1);
+                        aiAgentState.attachments.push({
+                            name: file.name || "ملف مرفق",
+                            mimeType: mime,
+                            size: file.size || 0,
+                            data: base64Data,
+                            previewUrl: dataUrl
+                        });
+                        renderAiAgentAttachmentsPreview();
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            async function callDirectGeminiAgentStream(apiKey, modelName, reqBody, onChunkText, timeoutMs) {
+                var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+                var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, timeoutMs || 15000) : null;
+                try {
+                    var resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelName) + ":streamGenerateContent?alt=sse", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+                        body: JSON.stringify(reqBody),
+                        signal: ctrl ? ctrl.signal : undefined
+                    });
+                    if (!resp.ok || !resp.body || typeof resp.body.getReader !== "function") {
+                        if (timer) clearTimeout(timer);
+                        var errJson = await resp.json().catch(function() { return {}; });
+                        return { ok: false, status: resp.status, data: errJson };
+                    }
+                    var reader = resp.body.getReader();
+                    var decoder = new TextDecoder("utf-8");
+                    var buffer = "";
+                    var allParts = [];
+                    var streamedText = "";
+                    while (true) {
+                        var chunk = await reader.read();
+                        if (chunk.done) break;
+                        buffer += decoder.decode(chunk.value, { stream: true });
+                        var lines = buffer.split(/\r?\n/);
+                        buffer = lines.pop() || "";
+                        for (var li = 0; li < lines.length; li++) {
+                            var line = lines[li].trim();
+                            if (line.indexOf("data:") !== 0) continue;
+                            var jsonStr = line.slice(5).trim();
+                            if (!jsonStr || jsonStr === "[DONE]") continue;
+                            var parsed = null;
+                            try { parsed = JSON.parse(jsonStr); } catch (_) { parsed = null; }
+                            var parts = parsed && parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content && parsed.candidates[0].content.parts;
+                            if (!Array.isArray(parts)) continue;
+                            parts.forEach(function(p) {
+                                allParts.push(p);
+                                if (p && p.text && !p.thought) {
+                                    streamedText += p.text;
+                                    if (typeof onChunkText === "function") onChunkText(streamedText);
+                                }
+                            });
+                        }
+                    }
+                    if (timer) clearTimeout(timer);
+                    return {
+                        ok: true,
+                        status: 200,
+                        data: { candidates: [{ content: { parts: allParts } }] }
+                    };
+                } catch (err) {
+                    if (timer) clearTimeout(timer);
+                    return { ok: false, status: 504, data: { error: { message: (err && err.name === "AbortError") ? "انتهت مهلة البث المباشر" : ((err && err.message) || "خطأ بث") } } };
+                }
+            }
 
             function aiAgentResolveIsoFromArgs(args) {
                 if (args && args.hijriYear && args.hijriMonth && args.hijriDay) {
@@ -16787,28 +16910,66 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 throw new Error(lastErrMsg);
             }
 
-            async function runAiAgentTurn(userText) {
+            async function runAiAgentTurn(userText, attachmentsArg) {
                 if (!isSoleAdminSession()) return;
-                if (aiAgentState.busy || !userText) return;
+                var atts = Array.isArray(attachmentsArg) ? attachmentsArg : [];
+                if (aiAgentState.busy || (!userText && !atts.length)) return;
                 stopAiVoiceInput();
                 aiAgentState.busy = true;
-                aiAgentState.history.push({ role: "user", text: userText });
+                var displayText = userText || ("تحليل " + atts.length + " ملف/صورة مرفقة");
+                var attLabels = atts.map(function(a) { return a.name; });
+                aiAgentState.history.push({ role: "user", text: displayText, attachments: attLabels });
                 renderAiAgentMessages();
                 var todayH = getHijriDateFormatted(attendanceTodayIso());
-                var sysPrompt = "أنت المساعد الذكي الرسمي لمنصة «مدرسة الدروس العلمية» (" + ((state.data.branding || {}).schoolName || "") + ") الخاص بالمدير عبد الوهاب العشبي.\n" +
+                var schoolName = (state.data.branding || {}).schoolName || "مدرسة الإمام أحمد بن حنبل";
+                var mosqueName = (state.data.branding || {}).mosqueName || "مسجد علي بن أبي طالب";
+                var sysPrompt = "أنت المساعد الذكي الرسمي لـ«منصة حلقات العلم ب" + schoolName + "» (" + mosqueName + ")، ومحصور بالمدير الوحيد عبد الوهاب العشبي.\n" +
+                    "لديك فهم كامل لطبيعة المنصة: الطلاب وسجلاتهم، الحضور والغياب والاستئذان، الدروس اليومية (السبت إلى الثلاثاء) والدروس الأسبوعية (الخميس: عنوان الحكم 8 أسابيع، الآجرومية 7 أسابيع؛ الجمعة: الفقه الميسر من ص 44 بمعدل 5 صفحات أسبوعياً)، الجداول، الترتيب، الدرجات (الواجبات، الاختبارات الأسبوعية من 10، والاختبار الشهري من 50)، وتسميع المتن.\n" +
                     "اليوم الهجري الحالي: " + todayH + ".\n" +
-                    "أجب باللغة العربية الواضحة وبأسلوب مهذب ومختصر وسريع. جميع التواريخ التي تعرضها يجب أن تكون بالتقويم الهجري فقط (أم القرى) بدون أي تاريخ ميلادي.\n" +
-                    "افهم طلبات المدير باللهجة العامية أو الفصحى ونفّذها مباشرة باستخدام الأدوات المتاحة (Function Calling).\n" +
-                    "عند طلب أي حذف أو إلغاء، استخدم أداة request_delete_action دائماً ولا تحذف مباشرة.";
-                var convContents = aiAgentState.history.slice(-10).map(function(m) {
-                    return { role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] };
+                    "عند إرفاق صور أو لقطات شاشة أو ملفات PDF: اقرأ النصوص والأرقام والأسماء داخلها بدقة عالية، وافهم قصد المدير فوراً ثم نفذ المطلوب أو أعطه الخلاصة.\n" +
+                    "أجب باللغة العربية باختصار ودقة واحترافية، وبالتقويم الهجري فقط (أم القرى). استخدم الأدوات المتاحة (Function Calling) عند الحاجة، وعند طلب أي حذف استخدم request_delete_action دائماً.";
+                var convContents = aiAgentState.history.slice(-10).map(function(m, idx, arr) {
+                    var parts = [{ text: m.text }];
+                    if (idx === arr.length - 1 && m.role === "user" && atts.length) {
+                        atts.forEach(function(a) {
+                            parts.push({ inlineData: { mimeType: a.mimeType, data: a.data } });
+                        });
+                    }
+                    return { role: m.role === "user" ? "user" : "model", parts: parts };
                 });
                 var tools = aiAgentToolDeclarations();
                 var createdDeleteIds = [];
+                var liveReplyIdx = -1;
                 try {
                     var finalReply = "";
                     for (var step = 0; step < 5; step++) {
-                        var respData = await sendGeminiAgentRequest(aiAgentState.mode || aiAgentState.model, convContents, sysPrompt, tools);
+                        var localKey = getGeminiApiKey();
+                        var chain = resolveAiAgentCandidates(aiAgentState.mode || aiAgentState.model);
+                        var streamCand = chain[0];
+                        var respData = null;
+
+                        // محاولة البث المباشر الفوري أولاً لعرض الكلمات لحظة بلحظة
+                        if (typeof fetch === "function" && localKey) {
+                            var streamBody = {
+                                contents: convContents,
+                                systemInstruction: { parts: [{ text: sysPrompt }] },
+                                tools: tools,
+                                generationConfig: Object.assign({}, streamCand.gen)
+                            };
+                            var stRes = await callDirectGeminiAgentStream(localKey, streamCand.model, streamBody, function(partialTxt) {
+                                if (liveReplyIdx === -1) {
+                                    aiAgentState.history.push({ role: "model", text: partialTxt, deleteIds: [] });
+                                    liveReplyIdx = aiAgentState.history.length - 1;
+                                } else {
+                                    aiAgentState.history[liveReplyIdx].text = partialTxt;
+                                }
+                                renderAiAgentMessages();
+                            }, 18000);
+                            if (stRes.ok) respData = stRes.data;
+                        }
+                        if (!respData) {
+                            respData = await sendGeminiAgentRequest(aiAgentState.mode || aiAgentState.model, convContents, sysPrompt, tools);
+                        }
                         var cand = respData && respData.candidates && respData.candidates[0];
                         var parts = (cand && cand.content && cand.content.parts) || [];
                         var fnCalls = parts.filter(function(p) { return p && p.functionCall; });
@@ -16825,7 +16986,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         });
                         convContents.push({ role: "user", parts: fnResponses });
                     }
-                    aiAgentState.history.push({ role: "model", text: finalReply || "تم تنفيذ طلبك ✓", deleteIds: createdDeleteIds });
+                    if (liveReplyIdx !== -1) {
+                        aiAgentState.history[liveReplyIdx].text = finalReply || aiAgentState.history[liveReplyIdx].text || "تم تنفيذ طلبك ✓";
+                        aiAgentState.history[liveReplyIdx].deleteIds = createdDeleteIds;
+                    } else {
+                        aiAgentState.history.push({ role: "model", text: finalReply || "تم تنفيذ طلبك ✓", deleteIds: createdDeleteIds });
+                    }
                 } catch (err) {
                     aiAgentState.history.push({ role: "model", text: "⚠️ " + ((err && err.message) || "تعذر الاتصال بمساعد جيميني حالياً، حاول مرة أخرى."), isError: true });
                 } finally {
@@ -16975,8 +17141,32 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var modelSel = document.getElementById("ai-agent-model");
                 var micBtn = document.getElementById("ai-agent-mic");
                 var stopVoiceBtn = document.getElementById("ai-agent-voice-stop");
+                var attachBtn = document.getElementById("ai-agent-attach");
+                var fileInp = document.getElementById("ai-agent-file-input");
+                var attBox = document.getElementById("ai-agent-attachments-preview");
                 if (!fab || !drawer || fab.dataset.bound) return;
                 fab.dataset.bound = "1";
+                if (attachBtn && fileInp) {
+                    attachBtn.addEventListener("click", function() {
+                        if (!isSoleAdminSession()) return;
+                        fileInp.click();
+                    });
+                    fileInp.addEventListener("change", function(ev) {
+                        handleAiAgentFileSelect(ev.target && ev.target.files);
+                        fileInp.value = "";
+                    });
+                }
+                if (attBox) {
+                    attBox.addEventListener("click", function(ev) {
+                        var rm = ev.target.closest("[data-ai-remove-att]");
+                        if (!rm) return;
+                        var idx = Number(rm.getAttribute("data-ai-remove-att"));
+                        if (Number.isInteger(idx) && idx >= 0) {
+                            aiAgentState.attachments.splice(idx, 1);
+                            renderAiAgentAttachmentsPreview();
+                        }
+                    });
+                }
                 try {
                     var savedMode = localStorage.getItem("mosque_ai_agent_mode_v1");
                     setAiAgentMode(savedMode || "hydrogen");
@@ -17022,10 +17212,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if (!isSoleAdminSession()) return;
                     stopAiVoiceInput();
                     var txt = (inp && inp.value || "").trim();
-                    if (!txt || aiAgentState.busy) return;
+                    var pendingAtts = aiAgentState.attachments.slice();
+                    if ((!txt && !pendingAtts.length) || aiAgentState.busy) return;
                     inp.value = "";
+                    aiAgentState.attachments = [];
+                    renderAiAgentAttachmentsPreview();
                     autoResizeAiInput(inp);
-                    runAiAgentTurn(txt);
+                    runAiAgentTurn(txt, pendingAtts);
                 });
                 drawer.addEventListener("click", function(e) {
                     var modeBtn = e.target.closest("[data-ai-mode]");
@@ -17179,11 +17372,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
             <span id="ai-agent-voice-label">🎙️ جاري الاستماع لصوتك وكتابته مباشرة...</span>
             <button type="button" id="ai-agent-voice-stop" class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-black cursor-pointer">إيقاف التسجيل</button>
         </div>
+        <div id="ai-agent-attachments-preview" class="hidden-view px-2.5 py-2 bg-emerald-50/70 border-t border-emerald-200 flex flex-wrap gap-2 max-h-28 overflow-y-auto shrink-0"></div>
         <form id="ai-agent-form" class="p-2.5 border-t border-slate-200 bg-slate-50 flex items-end gap-1.5 shrink-0">
+            <input type="file" id="ai-agent-file-input" accept="image/png,image/jpeg,image/webp,application/pdf" multiple class="hidden">
+            <button type="button" id="ai-agent-attach" title="إرفاق صورة أو لقطة شاشة أو ملف PDF" aria-label="إرفاق ملف أو صورة" class="btn-tap w-10 h-10 rounded-xl bg-white hover:bg-emerald-50 text-[#064E3B] border border-emerald-300 flex items-center justify-center shrink-0 cursor-pointer transition-colors text-base">
+                📎
+            </button>
             <button type="button" id="ai-agent-mic" title="تحدث بالصوت ليكتب كلامك في الخانة مباشرة" aria-label="إدخال صوتي بالميكروفون" class="btn-tap w-10 h-10 rounded-xl bg-white hover:bg-emerald-50 text-[#064E3B] border border-emerald-300 flex items-center justify-center shrink-0 cursor-pointer transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg>
             </button>
-            <textarea id="ai-agent-input" rows="1" placeholder="اكتب أو اضغط الميكروفون وتحدث بالعامية أو الفصحى..." class="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold leading-relaxed focus:border-[#064E3B] outline-none resize-none max-h-36 overflow-y-auto"></textarea>
+            <textarea id="ai-agent-input" rows="1" placeholder="اكتب أو أرفق صورة/PDF أو اضغط الميكروفون..." class="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold leading-relaxed focus:border-[#064E3B] outline-none resize-none max-h-36 overflow-y-auto"></textarea>
             <button type="submit" id="ai-agent-send" class="btn-tap h-10 px-3.5 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white text-xs font-black cursor-pointer shrink-0">إرسال ←</button>
         </form>
     </div>

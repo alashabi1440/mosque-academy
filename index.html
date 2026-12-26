@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <!-- build: 2026-12-26-v7-safe-restore -->
+    <!-- build: 2026-12-26-v8-fast-sync -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>منصة حلقات العلم بالمسجد - الدروس والواجبات والاختبارات</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -7249,7 +7249,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
             function scheduleCloudRetry() {
                 if (retryTimer) return;
-                var delayMs = _cloudRetryFailures >= 3 ? 40000 : (_cloudRetryFailures === 2 ? 24000 : 12000);
+                var delayMs = _cloudRetryFailures >= 3 ? 20000 : (_cloudRetryFailures === 2 ? 12000 : 6000);
                 retryTimer = setTimeout(function() {
                     retryTimer = null;
                     if (navigator.onLine !== false) flushCloudOutbox();
@@ -7431,9 +7431,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var base = snap.data();
                     if (!base || !base.students || typeof base.students !== "object" || Array.isArray(base.students)) throw new Error("invalid-school-record");
                     var roots = new Set(), students = new Set(), acknowledged = new Set(), discarded = new Set(), skippedBlocked = 0;
+                    var batchEstBytes = 0;
                     items.forEach(function(item) {
                         var op = item.op;
-                        if (acknowledged.size >= 80) return;
+                        if (acknowledged.size >= 8) return;
+                        var opEst = 0;
+                        try { opEst = JSON.stringify(op || {}).length; } catch (_) {}
+                        if (acknowledged.size > 0 && (batchEstBytes + opEst) > 140000) return;
                         if (!canConfirmSchoolWrite(base, op)) {
                             if (isObsoleteCloudOp(base, op)) discarded.add(item.id);
                             else skippedBlocked++;
@@ -7441,6 +7445,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         }
                         applyCloudOp(base, op);
                         acknowledged.add(item.id);
+                        batchEstBytes += opEst;
                         if (op.kind === "school-root-record" || op.kind === "school-content") roots.add(op.map);
                         else if (op.kind === "root") Object.keys(op.fields || {}).filter(function(k) {
                             return validPart(k) && k !== "students";
@@ -7497,8 +7502,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var flushTimer = null;
                 var timeoutPromise = new Promise(function(_, rej) {
                     flushTimer = setTimeout(function() {
-                        rej({ code: "timeout", message: "انتهت مهلة الاتصال بالخادم (20 ثانية). تحقق من استقرار الشبكة أو حجم التعديل (" + Math.round(_lastFlushPayloadBytes / 1024) + "KB)." });
-                    }, 20000);
+                        rej({ code: "timeout", message: "انتهت مهلة الاتصال بالخادم (30 ثانية). تحقق من استقرار الشبكة أو حجم التعديل (" + Math.round(_lastFlushPayloadBytes / 1024) + "KB)." });
+                    }, 30000);
                 });
                 activeFlush = Promise.race([txPromise, timeoutPromise]).then(function(result) {
                     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
@@ -17645,7 +17650,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                                 if (state.lastCloudErrorCode === "permission-denied") {
                                     showCloudPermissionFixDialog();
                                 } else {
-                                    notify("⚠️ لم تكتمل المزامنة السحابية (" + readOutbox().length + " عملية بانتظار الرفع)" + (errDetail ? " — السبب: " + errDetail : ""), "error");
+                                    var pendItems = readOutbox();
+                                    var pendKinds = {};
+                                    pendItems.forEach(function(it) {
+                                        var kd = (it && it.op && it.op.kind) || "other";
+                                        pendKinds[kd] = (pendKinds[kd] || 0) + 1;
+                                    });
+                                    var kindTxt = Object.keys(pendKinds).map(function(kd) { return kd + ": " + pendKinds[kd]; }).join("، ");
+                                    notify("⚠️ لم تكتمل المزامنة السحابية (" + pendItems.length + " عملية بانتظار الرفع [" + kindTxt + "])" + (errDetail ? " — السبب: " + errDetail : ""), "error");
                                 }
                                 return;
                             }

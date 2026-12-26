@@ -1620,6 +1620,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     <button type="button" data-mutoon-level="3" class="mutoon-lvl-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">المستوى الثالث</button>
                 </div>
 
+                <div id="deleted-weekly-books-box" class="hidden-view p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-xs font-extrabold text-[#92400E]">📦 كتب أسبوعية محذوفة/مخفية سحابياً — يمكنك استرجاعها للجميع:</p>
+                        <button type="button" id="btn-restore-all-weekly-books" class="btn-tap px-2.5 py-1 rounded-lg bg-[#064E3B] hover:bg-emerald-900 text-white text-[11px] font-extrabold cursor-pointer">↩ استرجاع الكل</button>
+                    </div>
+                    <div id="deleted-weekly-books-list" class="flex flex-wrap gap-2"></div>
+                </div>
+
                 <div id="mutoon-books-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto p-0.5"></div>
 
                 <div id="mutoon-schedule-preview" class="hidden-view p-4 rounded-2xl bg-amber-50/70 border-2 border-amber-300 space-y-3">
@@ -5382,6 +5390,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (!allBook.length) return [];
                 var primary = allBook.filter(function(l) { return !l.isDailyHomeworkOnly && !l.isWednesdayReview; });
                 if (!primary.length) return [];
+                // حماية الدروس القديمة التي تشترك في نفس قيمة gregorianDate المؤقتة بدون lessonScheduledAt
+                // (مثل 2026-12-07 في الأصول الثلاثة و2026-12-17 في تحفة الأطفال) حتى لا تنضغط الأسابيع 3 و4 داخل أسبوع سابق.
+                var gregCounts = {};
+                var hasPlaceholderDates = false;
+                primary.forEach(function(l) {
+                    var g = mosqueIso(l.gregorianDate);
+                    if (g) gregCounts[g] = (gregCounts[g] || 0) + 1;
+                });
+                primary.forEach(function(l) {
+                    var sched = mosqueIso(l.lessonScheduledAt);
+                    var g = mosqueIso(l.gregorianDate);
+                    if (!sched && g && gregCounts[g] > 1) hasPlaceholderDates = true;
+                });
+                if (hasPlaceholderDates) return [];
+
                 var dated = [];
                 var weekStartsSet = {};
                 primary.forEach(function(l) {
@@ -5394,7 +5417,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
                 if (!dated.length) return [];
                 var sortedWeeks = Object.keys(weekStartsSet).sort();
-                // Protect legacy daily books that still share one placeholder Gregorian date for all weeks.
                 if (sortedWeeks.length <= 1 && !(typeof mosqueCourseForBook === "function" && mosqueCourseForBook(bookName))) {
                     return [];
                 }
@@ -5475,8 +5497,46 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (!Array.isArray(dataObj.books)) dataObj.books = [];
                 if (!Array.isArray(dataObj.lessons)) dataObj.lessons = [];
                 var changed = false;
+                var catalogOps = [];
                 MOSQUE_WEEKLY_COURSES.forEach(function(c) {
                     var cb = dataObj.courseBooks && dataObj.courseBooks[c.id];
+                    var delVer = Number((cb && cb.deletedVersion) || 0);
+                    var resVer = Number((cb && cb.restoredVersion) || 0);
+                    var addVer = Number(c.addedInVersion || 0);
+                    var remVer = Number(c.removedInVersion || 0);
+
+                    // إذا أُضيف/أُعيد تفعيل الكتاب في إصدار أحدث من آخر حذف مسجّل -> يظهر تلقائياً على جميع الأجهزة.
+                    if (cb && cb.deleted === true && addVer > delVer) {
+                        var restoredRec = Object.assign({}, cb, {
+                            title: (typeof cb.title === "string" && cb.title.trim()) ? cb.title.trim() : c.book,
+                            finished: typeof cb.finished === "boolean" ? cb.finished : !!c.finished,
+                            deleted: false,
+                            restoredAt: new Date().toISOString(),
+                            restoredVersion: addVer
+                        });
+                        if (!dataObj.courseBooks) dataObj.courseBooks = {};
+                        dataObj.courseBooks[c.id] = restoredRec;
+                        cb = restoredRec;
+                        changed = true;
+                        catalogOps.push({ kind: "school-root-record", map: "courseBooks", target: c.id, record: restoredRec });
+                    }
+
+                    // إذا أُزيل الكتاب في إصدار أحدث من آخر استرجاع يدوي -> يختفي تلقائياً.
+                    if (remVer > 0 && remVer > resVer && !(cb && cb.deleted === true)) {
+                        var removedRec = Object.assign({}, cb || {}, {
+                            title: (cb && typeof cb.title === "string" && cb.title.trim()) ? cb.title.trim() : c.book,
+                            finished: (cb && typeof cb.finished === "boolean") ? cb.finished : !!c.finished,
+                            deleted: true,
+                            deletedAt: new Date().toISOString(),
+                            deletedVersion: remVer
+                        });
+                        if (!dataObj.courseBooks) dataObj.courseBooks = {};
+                        dataObj.courseBooks[c.id] = removedRec;
+                        cb = removedRec;
+                        changed = true;
+                        catalogOps.push({ kind: "school-root-record", map: "courseBooks", target: c.id, record: removedRec });
+                    }
+
                     if (cb && cb.deleted === true) {
                         var idx = dataObj.books.indexOf(c.book);
                         if (idx !== -1) { dataObj.books.splice(idx, 1); changed = true; }
@@ -5484,6 +5544,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     }
                     if (!dataObj.books.includes(c.book)) { dataObj.books.push(c.book); changed = true; }
                 });
+                if (catalogOps.length && state && state.data === dataObj && state.session && state.session.role === "admin" && typeof queueCloudOps === "function") {
+                    catalogOps.push({ kind: "root", fields: { books: dataObj.books } });
+                    setTimeout(function() {
+                        try { queueCloudOps(catalogOps); } catch (e) {}
+                    }, 400);
+                }
                 // Never re-key progress, remove legacy records, or regenerate reviewed material on cloud reads.
                 if (makeDrafts && state.session && state.session.role === "admin") {
                     var b=state.adminSelectedBook;
@@ -8149,14 +8215,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
             var WEEKDAY_NAMES = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
 
             // Stable keys: labels are editable without changing any historical ID.
+            // ارفع BUILTIN_BOOKS_CATALOG_VERSION وضع addedInVersion أو removedInVersion على أي كتاب يتغير في تحديث جديد.
+            var BUILTIN_BOOKS_CATALOG_VERSION = 2;
             var MOSQUE_WEEKLY_COURSES = [
                 {id:"ajurrumiyya",book:"الآجرومية",day:"الخميس"},
                 {id:"tuhfa_1",book:"تحفة الأطفال",day:"الخميس",finished:true},
                 {id:"tuhfa_2",book:"تحفة الأطفال (٢)",day:"الخميس",finished:true},
                 {id:"unwan_hikam",book:"عنوان الحكم",day:"الخميس"},
                 {id:"computer",book:"الحاسوب",day:"الخميس",attendanceOnly:true},
-                {id:"fiqh",book:"الفقه الميسر",day:"الجمعة"},
-                {id:"sira",book:"مختصر السيرة النبوية",day:"الجمعة"}
+                {id:"fiqh",book:"الفقه الميسر",day:"الجمعة",addedInVersion:2},
+                {id:"sira",book:"مختصر السيرة النبوية",day:"الجمعة",addedInVersion:2}
             ];
             function mosqueCourseCatalog() {
                 var labels = state.data && state.data.courseBooks || {};
@@ -11679,6 +11747,59 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
             }
 
+            function renderDeletedWeeklyBooksPanel() {
+                var box = document.getElementById("deleted-weekly-books-box");
+                var listEl = document.getElementById("deleted-weekly-books-list");
+                if (!box || !listEl) return;
+                var cbMap = (state.data && state.data.courseBooks) || {};
+                var deletedCourses = (MOSQUE_WEEKLY_COURSES || []).filter(function(c) {
+                    return !!(cbMap[c.id] && cbMap[c.id].deleted === true);
+                });
+                if (!deletedCourses.length) {
+                    box.classList.add("hidden-view");
+                    listEl.innerHTML = "";
+                    return;
+                }
+                box.classList.remove("hidden-view");
+                listEl.innerHTML = deletedCourses.map(function(c) {
+                    var title = (cbMap[c.id] && cbMap[c.id].title) || c.book;
+                    return '<button type="button" data-restore-weekly-book="' + esc(c.id) + '" class="btn-tap px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-amber-300 text-[#064E3B] text-xs font-extrabold cursor-pointer">' +
+                        '↩ ' + esc(title) + ' (' + esc(c.day) + ')</button>';
+                }).join("");
+            }
+
+            function restoreDeletedWeeklyBooks(courseIds) {
+                if (!state.session || state.session.role !== "admin") return;
+                var cbMap = state.data.courseBooks = state.data.courseBooks || {};
+                var ops = [];
+                var restoredNames = [];
+                (courseIds || []).forEach(function(cid) {
+                    var c = (MOSQUE_WEEKLY_COURSES || []).find(function(x) { return x.id === cid; });
+                    if (!c) return;
+                    var rec = Object.assign({}, cbMap[c.id] || {}, {
+                        title: (cbMap[c.id] && cbMap[c.id].title) || c.book,
+                        finished: (cbMap[c.id] && typeof cbMap[c.id].finished === "boolean") ? cbMap[c.id].finished : !!c.finished,
+                        deleted: false,
+                        restoredAt: new Date().toISOString(),
+                        restoredVersion: BUILTIN_BOOKS_CATALOG_VERSION
+                    });
+                    cbMap[c.id] = rec;
+                    ops.push({ kind: "school-root-record", map: "courseBooks", target: c.id, record: rec });
+                    if (!state.data.books.includes(c.book)) state.data.books.push(c.book);
+                    restoredNames.push(rec.title);
+                });
+                if (!ops.length) return;
+                normalizeAllBooksToFourByFour(state.data, false);
+                ops.push({ kind: "root", fields: { books: state.data.books, lessons: compactLessonsForCloud(state.data.lessons) } });
+                saveLocalState();
+                queueCloudOps(ops);
+                renderDeletedWeeklyBooksPanel();
+                renderAdminLessons();
+                renderAdminStudentsSection();
+                renderAdminOverview();
+                notify("تم استرجاع ومزامنة: " + restoredNames.join("، ") + " ✓", "success");
+            }
+
             function selectMutoonBook(mutoonId) {
                 var book = MUTOON_LIBRARY.find(function(m) { return m.id === mutoonId; });
                 if (!book) return;
@@ -11763,7 +11884,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var delRec = Object.assign({}, state.data.courseBooks[weeklyCourse.id] || {}, {
                         title: weeklyCourse.title,
                         finished: !!weeklyCourse.finished,
-                        deleted: true
+                        deleted: true,
+                        deletedAt: new Date().toISOString(),
+                        deletedVersion: BUILTIN_BOOKS_CATALOG_VERSION
                     });
                     state.data.courseBooks[weeklyCourse.id] = delRec;
                     ops.push({ kind: "school-root-record", map: "courseBooks", target: weeklyCourse.id, record: delRec });
@@ -12325,10 +12448,20 @@ Check your Browserslist config to be sure that your targets are set up correctly
             // Derive legacy four-day lesson dates from the first book week, without changing stored lessons.
             function mosqueBookWeekAnchor(book, lessons){
                 var configured=mosqueCourseStartDate(book);
-                var primaryDates=(lessons||state.data.lessons||[]).filter(function(l){
+                var isWeeklyForAnchor=!!(typeof mosqueCourseForBook==="function"&&mosqueCourseForBook(book));
+                var primaryForAnchor=(lessons||state.data.lessons||[]).filter(function(l){
                     return l&&l.book===book&&!l.isWednesdayReview&&!l.isDailyHomeworkOnly;
-                }).map(function(l){
-                    return mosqueIso(l.lessonScheduledAt)||mosqueIso(l.gregorianDate)||mosqueIso(l.publishedAt);
+                });
+                var anchorGregCnt={};
+                if(!isWeeklyForAnchor){
+                    primaryForAnchor.forEach(function(l){
+                        var g=mosqueIso(l.gregorianDate);
+                        if(g)anchorGregCnt[g]=(anchorGregCnt[g]||0)+1;
+                    });
+                }
+                var primaryDates=primaryForAnchor.map(function(l){
+                    var s=mosqueIso(l.lessonScheduledAt),g=mosqueIso(l.gregorianDate),p=mosqueIso(l.publishedAt);
+                    return isWeeklyForAnchor?(s||g||p):(s||((g&&anchorGregCnt[g]===1)?g:"")||p||g);
                 }).filter(mosqueDateValid).sort();
                 var earliestWeek=primaryDates.length?mosqueWeek(primaryDates[0]):"";
                 if(mosqueDateValid(configured)){
@@ -15839,6 +15972,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         b.className = "mutoon-lvl-btn px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer " + (active ? "bg-[#064E3B] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200");
                     });
                     renderMutoonLibraryGrid();
+                    if (typeof renderDeletedWeeklyBooksPanel === "function") renderDeletedWeeklyBooksPanel();
                     openModal("modal-add-book");
                 });
 
@@ -15854,6 +15988,22 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 });
 
                 document.getElementById("btn-confirm-add-mutoon-book").addEventListener("click", confirmAddSelectedMutoonBook);
+                var restoreAllWeeklyBtn = document.getElementById("btn-restore-all-weekly-books");
+                if (restoreAllWeeklyBtn) {
+                    restoreAllWeeklyBtn.addEventListener("click", function() {
+                        var cbMap = (state.data && state.data.courseBooks) || {};
+                        var ids = (MOSQUE_WEEKLY_COURSES || []).filter(function(c) { return !!(cbMap[c.id] && cbMap[c.id].deleted === true); }).map(function(c) { return c.id; });
+                        restoreDeletedWeeklyBooks(ids);
+                    });
+                }
+                var deletedWeeklyList = document.getElementById("deleted-weekly-books-list");
+                if (deletedWeeklyList) {
+                    deletedWeeklyList.addEventListener("click", function(ev) {
+                        var btn = ev.target.closest("[data-restore-weekly-book]");
+                        if (!btn) return;
+                        restoreDeletedWeeklyBooks([btn.getAttribute("data-restore-weekly-book")]);
+                    });
+                }
 
                 mosquePlanBind();
                 document.getElementById("form-custom-book").addEventListener("submit", function(e) {
@@ -15872,7 +16022,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var restoredWeekly = (MOSQUE_WEEKLY_COURSES || []).find(function(c) { return c.book === customName; });
                     var ops = [];
                     if (restoredWeekly && state.data.courseBooks && state.data.courseBooks[restoredWeekly.id] && state.data.courseBooks[restoredWeekly.id].deleted) {
-                        var rec = Object.assign({}, state.data.courseBooks[restoredWeekly.id], { deleted: false });
+                        var rec = Object.assign({}, state.data.courseBooks[restoredWeekly.id], {
+                            deleted: false,
+                            restoredAt: new Date().toISOString(),
+                            restoredVersion: BUILTIN_BOOKS_CATALOG_VERSION
+                        });
                         state.data.courseBooks[restoredWeekly.id] = rec;
                         ops.push({ kind: "school-root-record", map: "courseBooks", target: restoredWeekly.id, record: rec });
                     }

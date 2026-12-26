@@ -5314,7 +5314,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     "homeworkPublishedAt", "homeworkScheduledAt", "homeworkDueAt", "deadlineDays",
                     "book", "title", "dailyPortion", "gregorianDate", "matnText", "matnFrom", "matnTo",
                     "matnPdfRef", "matnPdfStartPage", "matnPdfEndPage", "pdfRef", "pdfStartPage", "pdfEndPage",
-                    "audioRef", "videoRef", "imageRef", "isDailyHomeworkOnly", "parentLessonId"
+                    "audioRef", "videoRef", "imageRef", "isDailyHomeworkOnly", "parentLessonId", "weekNumber", "monthNumber"
                 ];
                 for (var i = 0; i < keys.length; i++) {
                     var k = keys[i];
@@ -5324,6 +5324,149 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (JSON.stringify(lesson.homeworkQuestions || []) !== JSON.stringify(def.homeworkQuestions || [])) return false;
                 if (Array.isArray(lesson.views) && lesson.views.length > 0) return false;
                 return true;
+            }
+
+            // تحريك تاريخ/طابع زمني بعدد أيام محدد مع الحفاظ على الساعة وإزاحة توقيت اليمن (+03:00).
+            function shiftIsoByDays(value, deltaDays) {
+                if (!value || !deltaDays) return value;
+                var s = String(value).trim();
+                if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                    return mosqueDateShift(s, deltaDays);
+                }
+                var ms = Date.parse(s);
+                if (!Number.isFinite(ms)) return value;
+                var shifted = ms + deltaDays * 86400000;
+                if (/\+03:00$/.test(s)) {
+                    return new Date(shifted + 10800000).toISOString().slice(0, 19) + "+03:00";
+                }
+                return new Date(shifted).toISOString();
+            }
+
+            // تحريك تواريخ الواجبات اليومية المرتبطة بدرس أسبوعي بنفس مقدار تغيير تاريخ الدرس.
+            function shiftWeeklyDailyHomeworks(parentLesson, oldDateIso, newDateIso, dataObj) {
+                var store = dataObj || state.data;
+                if (!parentLesson || !store || !Array.isArray(store.lessons)) return [];
+                if (parentLesson.isDailyHomeworkOnly || parentLesson.isWednesdayReview) return [];
+                if (!mosqueDateValid(oldDateIso) || !mosqueDateValid(newDateIso) || oldDateIso === newDateIso) return [];
+                var deltaDays = Math.round((Date.parse(newDateIso + "T00:00:00Z") - Date.parse(oldDateIso + "T00:00:00Z")) / 86400000);
+                if (!deltaDays) return [];
+                var changed = [];
+                store.lessons.forEach(function(hw) {
+                    if (!hw || !hw.isDailyHomeworkOnly || hw.parentLessonId !== parentLesson.id || hw.book !== parentLesson.book) return;
+                    var oldHwDate = mosqueIso(hw.gregorianDate) || mosqueIso(hw.lessonScheduledAt) || mosqueIso(hw.publishedAt);
+                    if (mosqueDateValid(oldHwDate)) {
+                        hw.gregorianDate = mosqueDateShift(oldHwDate, deltaDays);
+                        hw.hijriDate = getHijriDateFormatted(hw.gregorianDate);
+                    }
+                    if (hw.lessonScheduledAt) hw.lessonScheduledAt = shiftIsoByDays(hw.lessonScheduledAt, deltaDays);
+                    if (hw.publishedAt) hw.publishedAt = shiftIsoByDays(hw.publishedAt, deltaDays);
+                    if (hw.homeworkPublishedAt) hw.homeworkPublishedAt = shiftIsoByDays(hw.homeworkPublishedAt, deltaDays);
+                    if (hw.homeworkScheduledAt) hw.homeworkScheduledAt = shiftIsoByDays(hw.homeworkScheduledAt, deltaDays);
+                    if (hw.homeworkDueAt) hw.homeworkDueAt = shiftIsoByDays(hw.homeworkDueAt, deltaDays);
+                    var refTs = hw.lessonScheduledAt || hw.publishedAt || (hw.gregorianDate ? hw.gregorianDate + "T06:00:00+03:00" : "");
+                    if (refTs && typeof msDay === "function") {
+                        var wd = msDay(refTs);
+                        if (wd) hw.weekdayName = wd;
+                    }
+                    changed.push(hw);
+                });
+                return changed;
+            }
+
+            // إعادة ترقيم أسابيع الكتاب زمنياً بحيث يصبح أقدم درس في الأسبوع 1 وأحدث درس في الأسبوع الأخير تلقائياً.
+            function recomputeBookWeeksChronologically(bookName, dataObj) {
+                var store = dataObj || state.data;
+                if (!bookName || !store || !Array.isArray(store.lessons)) return [];
+                if (typeof mosqueWeek !== "function" || typeof mosqueIso !== "function") return [];
+                var allBook = store.lessons.filter(function(l) { return l && l.book === bookName; });
+                if (!allBook.length) return [];
+                var primary = allBook.filter(function(l) { return !l.isDailyHomeworkOnly && !l.isWednesdayReview; });
+                if (!primary.length) return [];
+                var dated = [];
+                var weekStartsSet = {};
+                primary.forEach(function(l) {
+                    var d = mosqueIso(l.lessonScheduledAt) || mosqueIso(l.gregorianDate) || mosqueIso(l.publishedAt);
+                    if (!mosqueDateValid(d)) return;
+                    var ws = mosqueWeek(d);
+                    if (!ws) return;
+                    dated.push({ lesson: l, date: d, weekStart: ws });
+                    weekStartsSet[ws] = true;
+                });
+                if (!dated.length) return [];
+                var sortedWeeks = Object.keys(weekStartsSet).sort();
+                // Protect legacy daily books that still share one placeholder Gregorian date for all weeks.
+                if (sortedWeeks.length <= 1 && !(typeof mosqueCourseForBook === "function" && mosqueCourseForBook(bookName))) {
+                    return [];
+                }
+                var weekMap = {};
+                sortedWeeks.forEach(function(ws, idx) { weekMap[ws] = idx + 1; });
+                var changed = [];
+                var primaryById = {};
+                primary.forEach(function(l) { primaryById[l.id] = l; });
+                dated.forEach(function(entry) {
+                    var l = entry.lesson;
+                    var newW = weekMap[entry.weekStart];
+                    var newM = Math.ceil(newW / 4);
+                    if (Number(l.weekNumber) !== newW || Number(l.monthNumber || 0) !== newM) {
+                        l.weekNumber = newW;
+                        l.monthNumber = newM;
+                        changed.push(l);
+                    }
+                });
+                allBook.forEach(function(l) {
+                    if (l.isDailyHomeworkOnly) {
+                        var parent = l.parentLessonId ? primaryById[l.parentLessonId] : null;
+                        var newW = parent ? (Number(parent.weekNumber) || 1) : 0;
+                        if (!newW) {
+                            var hd = mosqueIso(l.lessonScheduledAt) || mosqueIso(l.gregorianDate) || mosqueIso(l.publishedAt);
+                            var hws = hd ? mosqueWeek(hd) : "";
+                            if (hws && weekMap[hws]) newW = weekMap[hws];
+                            else if (hws) {
+                                var prevWs = sortedWeeks.filter(function(w) { return w <= hws; });
+                                newW = prevWs.length ? weekMap[prevWs[prevWs.length - 1]] : 1;
+                            }
+                        }
+                        if (newW) {
+                            var newM = Math.ceil(newW / 4);
+                            if (Number(l.weekNumber) !== newW || Number(l.monthNumber || 0) !== newM) {
+                                l.weekNumber = newW;
+                                l.monthNumber = newM;
+                                changed.push(l);
+                            }
+                        }
+                    } else if (l.isWednesdayReview) {
+                        var rd = mosqueIso(l.lessonScheduledAt) || mosqueIso(l.gregorianDate) || mosqueIso(l.publishedAt);
+                        var rws = rd ? mosqueWeek(rd) : "";
+                        if (rws && weekMap[rws]) {
+                            var rw = weekMap[rws];
+                            var rm = Math.ceil(rw / 4);
+                            if (Number(l.weekNumber) !== rw || Number(l.monthNumber || 0) !== rm) {
+                                l.weekNumber = rw;
+                                l.monthNumber = rm;
+                                changed.push(l);
+                            }
+                        }
+                    }
+                });
+                return changed;
+            }
+
+            function queueLessonUpdatesToCloud(updatedList) {
+                var seen = {};
+                var unique = [];
+                (updatedList || []).forEach(function(l) {
+                    if (!l || !l.id || seen[l.id]) return;
+                    seen[l.id] = true;
+                    unique.push(l);
+                });
+                if (!unique.length) return;
+                if (unique.length <= 40) {
+                    queueCloudOps(unique.map(function(l) {
+                        return { kind: "school-content", map: "lessons", target: l.id, record: l };
+                    }));
+                } else {
+                    queueCloudOps([{ kind: "root", fields: { lessons: compactLessonsForCloud(state.data.lessons) } }]);
+                }
             }
 
             // توحيد وتقسيم جميع الكتب تلقائياً إلى 4 أسابيع × 4 أيام (السبت إلى الثلاثاء) وإعادة أي دروس محذوفة (كالثاني والثالث) مع جدول الإظهار اليومي
@@ -5357,6 +5500,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (typeof ensureAjurrumiyyaBuiltinLessons === "function" && ensureAjurrumiyyaBuiltinLessons(dataObj)) changed = true;
                 if (typeof ensureFiqhMuyassarBuiltinLessons === "function" && ensureFiqhMuyassarBuiltinLessons(dataObj)) changed = true;
                 if (typeof ensureSiraAzmiBuiltinLessons === "function" && ensureSiraAzmiBuiltinLessons(dataObj)) changed = true;
+                if (typeof recomputeBookWeeksChronologically === "function" && Array.isArray(dataObj.lessons)) {
+                    var seenBooksForWeeks = {};
+                    dataObj.lessons.forEach(function(l) {
+                        if (l && l.book && !seenBooksForWeeks[l.book]) {
+                            seenBooksForWeeks[l.book] = true;
+                            if (recomputeBookWeeksChronologically(l.book, dataObj).length > 0) changed = true;
+                        }
+                    });
+                }
                 return changed;
             }
 
@@ -8397,6 +8549,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         err.textContent="حدد فتح الواجب أولًا واجعل التسليم بعد وقت فتح الدرس والواجب.";return;
                     }
                     // Only touching homework fields must not reschedule the lesson.
+                    var oldLessonDateIso=mosqueIso(item.lessonScheduledAt)||mosqueIso(item.gregorianDate)||mosqueIso(item.publishedAt);
+                    var dateDidChange=false;
                     if(raw!==msDateField("fallback").value||!item.publishedAt){
                         item.lessonScheduledAt=main;
                         item.publishedAt=main;
@@ -8404,10 +8558,25 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         item.hijriDate=getHijriDateFormatted(item.gregorianDate);
                         item.weekdayName=msDay(main);
                         item.forceShowNow=false;
+                        dateDidChange=(oldLessonDateIso && item.gregorianDate && oldLessonDateIso!==item.gregorianDate);
                     }
                     if(hw){item.homeworkScheduledAt=start;item.homeworkDueAt=end;}
+                    var extraLessonUpdates=[];
+                    if(dateDidChange && typeof shiftWeeklyDailyHomeworks==="function"){
+                        extraLessonUpdates=extraLessonUpdates.concat(shiftWeeklyDailyHomeworks(item,oldLessonDateIso,item.gregorianDate));
+                    }
+                    if(typeof recomputeBookWeeksChronologically==="function"){
+                        extraLessonUpdates=extraLessonUpdates.concat(recomputeBookWeeksChronologically(item.book));
+                    }
+                    if(state.adminSelectedWeek!=="ALL"&&state.adminSelectedWeek!=="AUTO"){
+                        state.adminSelectedWeek=String(Number(item.weekNumber)||1);
+                    }
                 }
-                queueCloudOps([{kind:"school-content",map:map,target:item.id,record:item}]);
+                if(exam){
+                    queueCloudOps([{kind:"school-content",map:map,target:item.id,record:item}]);
+                }else{
+                    queueLessonUpdatesToCloud([item].concat(extraLessonUpdates));
+                }
                 closeModal("ms-modal");
                 if(exam)renderAdminExams();else renderAdminLessons();
                 notify("تم حفظ الموعد دون تغيير الدرجات أو حالة النشر.","success");
@@ -12156,8 +12325,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
             // Derive legacy four-day lesson dates from the first book week, without changing stored lessons.
             function mosqueBookWeekAnchor(book, lessons){
                 var configured=mosqueCourseStartDate(book);
-                if(mosqueDateValid(configured))return mosqueWeek(configured);
-                var candidates=(lessons||state.data.lessons||[]).filter(function(l){return l.book===book&&!l.isWednesdayReview;}).map(function(l){
+                var primaryDates=(lessons||state.data.lessons||[]).filter(function(l){
+                    return l&&l.book===book&&!l.isWednesdayReview&&!l.isDailyHomeworkOnly;
+                }).map(function(l){
+                    return mosqueIso(l.lessonScheduledAt)||mosqueIso(l.gregorianDate)||mosqueIso(l.publishedAt);
+                }).filter(mosqueDateValid).sort();
+                var earliestWeek=primaryDates.length?mosqueWeek(primaryDates[0]):"";
+                if(mosqueDateValid(configured)){
+                    var cfgWeek=mosqueWeek(configured);
+                    return (earliestWeek&&earliestWeek<cfgWeek)?earliestWeek:cfgWeek;
+                }
+                if(earliestWeek)return earliestWeek;
+                var candidates=(lessons||state.data.lessons||[]).filter(function(l){return l&&l.book===book&&!l.isWednesdayReview;}).map(function(l){
                     return {week:Number(l.weekNumber)||1,date:mosqueIso(l.lessonScheduledAt)||mosqueIso(l.gregorianDate)||mosqueIso(l.publishedAt),day:Number(l.dayNumber)||1};
                 }).filter(function(l){return mosqueDateValid(l.date);}).sort(function(a,b){return a.week-b.week||a.day-b.day||a.date.localeCompare(b.date);});
                 return candidates.length?mosqueDateShift(mosqueWeek(candidates[0].date),-7*(candidates[0].week-1)):"";
@@ -15986,8 +16165,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         notify("الدروس اليومية من السبت إلى الثلاثاء. استخدم زر تجهيز المراجعة ليوم الأربعاء.","error"); return;
                     }
                     var targetWeek = Number(document.getElementById("lesson-field-week").value);
-                    if (cLesson && state.data.lessons.some(function(l){return l.id!==id && l.book===selectedCourseBook && Number(l.weekNumber)===targetWeek;})) {
-                        notify("يوجد درس لهذا الأسبوع في الكتاب. استخدم زر تعديل الدرس الموجود.","error");return;
+                    if (cLesson && state.data.lessons.some(function(l){
+                        return l.id!==id && !l.isDailyHomeworkOnly && l.book===selectedCourseBook &&
+                            (existing ? (mosqueIso(l.lessonScheduledAt)||mosqueIso(l.gregorianDate)||mosqueIso(l.publishedAt)) === selectedDate : Number(l.weekNumber)===targetWeek);
+                    })) {
+                        notify(existing ? "يوجد درس آخر في نفس التاريخ لهذا الكتاب." : "يوجد درس لهذا الأسبوع في الكتاب. استخدم زر تعديل الدرس الموجود.","error");return;
                     }
                     if(existing && existing.book !== selectedCourseBook && ((existing.isWednesdayReview || hasStudentInteractedWithLesson(state.data,id)) || (cLesson && mosqueWeeklyHomeworkSent(existing)))) {
                         notify("لا يمكن نقل درس مرتبط بتقدم الطلاب إلى كتاب آخر.","error");return;
@@ -16134,14 +16316,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         var opening=weeklyOpening||msTimestamp(selectedDate+"T21:00");
                         if(opening){lessonObj.lessonScheduledAt=opening;lessonObj.publishedAt=opening;lessonObj.weekdayName=msDay(opening);lessonObj.forceShowNow=false;}
                     }
+                    var prevFormDateIso = existing ? (mosqueIso(existing.lessonScheduledAt) || mosqueIso(existing.gregorianDate) || mosqueIso(existing.publishedAt)) : "";
                     if (existing) {
                         var idx = state.data.lessons.findIndex(function(l) { return l.id === id; });
                         state.data.lessons[idx] = lessonObj;
                     } else {
                         state.data.lessons.push(lessonObj);
                     }
-
-                    queueCloudOps([{kind:"school-content",map:"lessons",target:lessonObj.id,record:lessonObj}]);
+                    var formExtraUpdates = [];
+                    if (existing && !lessonObj.isWednesdayReview && !lessonObj.isDailyHomeworkOnly && prevFormDateIso && lessonObj.gregorianDate && prevFormDateIso !== lessonObj.gregorianDate && typeof shiftWeeklyDailyHomeworks === "function") {
+                        formExtraUpdates = formExtraUpdates.concat(shiftWeeklyDailyHomeworks(lessonObj, prevFormDateIso, lessonObj.gregorianDate));
+                    }
+                    if (typeof recomputeBookWeeksChronologically === "function") {
+                        formExtraUpdates = formExtraUpdates.concat(recomputeBookWeeksChronologically(lessonObj.book));
+                    }
+                    queueLessonUpdatesToCloud([lessonObj].concat(formExtraUpdates));
                     closeModal("modal-lesson-form");
                     renderAdminOverview();
                     if (audioCloudSyncRes && !audioCloudSyncRes.ok) {
@@ -18129,9 +18318,16 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (args.sharhText !== undefined) targetL.textContent = args.sharhText;
                         if (args.weekNumber) targetL.weekNumber = Number(args.weekNumber);
                         if (args.hijriYear && args.hijriMonth && args.hijriDay) {
+                            var aiOldDate = mosqueIso(targetL.lessonScheduledAt) || mosqueIso(targetL.gregorianDate) || mosqueIso(targetL.publishedAt);
                             targetL.gregorianDate = isoD;
                             targetL.hijriDate = hijriD;
                             targetL.lessonScheduledAt = isoD + "T09:00:00+03:00";
+                            if (typeof shiftWeeklyDailyHomeworks === "function" && aiOldDate && aiOldDate !== isoD) {
+                                shiftWeeklyDailyHomeworks(targetL, aiOldDate, isoD);
+                            }
+                            if (typeof recomputeBookWeeksChronologically === "function") {
+                                recomputeBookWeeksChronologically(targetL.book);
+                            }
                         }
                         if (typeof args.published === "boolean") targetL.published = args.published;
                         syncStateToCloud({ lessons: state.data.lessons });

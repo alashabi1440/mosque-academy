@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <!-- build: 2026-12-26-v5-sync-fix -->
+    <!-- build: 2026-12-26-v7-safe-restore -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>منصة حلقات العلم بالمسجد - الدروس والواجبات والاختبارات</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -5252,6 +5252,24 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 return added || changed;
             }
 
+            function sameHomeworkQuestions(a, b) {
+                var arrA = Array.isArray(a) ? a : [];
+                var arrB = Array.isArray(b) ? b : [];
+                if (arrA.length !== arrB.length) return false;
+                for (var i = 0; i < arrA.length; i++) {
+                    var qa = arrA[i] || {}, qb = arrB[i] || {};
+                    if (String(qa.text || "") !== String(qb.text || "")) return false;
+                    if (Number(qa.correctIndex) !== Number(qb.correctIndex)) return false;
+                    var oa = Array.isArray(qa.options) ? qa.options : [];
+                    var ob = Array.isArray(qb.options) ? qb.options : [];
+                    if (oa.length !== ob.length) return false;
+                    for (var j = 0; j < oa.length; j++) {
+                        if (String(oa[j]) !== String(ob[j])) return false;
+                    }
+                }
+                return true;
+            }
+
             var _fiqhMuyassarDefaultsById = null;
             function isDefaultFiqhMuyassarLesson(lesson) {
                 if (!lesson || Number(lesson.fiqhMuyassarPlanVersion || 0) !== 3 || !/^lesson_fiqh_muyassar_w\d+(?:_d[1-5])?$/.test(String(lesson.id || ""))) return false;
@@ -5270,10 +5288,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 ];
                 for (var i = 0; i < keys.length; i++) {
                     var k = keys[i];
+                    if (k === "deadlineDays" && lesson.homeworkNoDeadline === true && (lesson[k] === 0 || lesson[k] === 2 || lesson[k] === undefined || lesson[k] === null)) continue;
                     if ((lesson[k] === undefined ? "" : lesson[k]) !== (def[k] === undefined ? "" : def[k])) return false;
                 }
-                if (String(lesson.textContent || "").trim() !== String(def.textContent || "").trim()) return false;
-                if (JSON.stringify(lesson.homeworkQuestions || []) !== JSON.stringify(def.homeworkQuestions || [])) return false;
+                var tc = String(lesson.textContent || "").trim();
+                if (tc !== "" && tc !== String(def.textContent || "").trim()) return false;
+                if (!sameHomeworkQuestions(lesson.homeworkQuestions, def.homeworkQuestions)) return false;
                 if (Array.isArray(lesson.views) && lesson.views.length > 0) return false;
                 return true;
             }
@@ -5424,10 +5444,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 ];
                 for (var i = 0; i < keys.length; i++) {
                     var k = keys[i];
+                    if (k === "deadlineDays" && lesson.homeworkNoDeadline === true && (lesson[k] === 0 || lesson[k] === 2 || lesson[k] === undefined || lesson[k] === null)) continue;
                     if ((lesson[k] === undefined ? "" : lesson[k]) !== (def[k] === undefined ? "" : def[k])) return false;
                 }
-                if (String(lesson.textContent || "").trim() !== String(def.textContent || "").trim()) return false;
-                if (JSON.stringify(lesson.homeworkQuestions || []) !== JSON.stringify(def.homeworkQuestions || [])) return false;
+                var tc = String(lesson.textContent || "").trim();
+                if (tc !== "" && tc !== String(def.textContent || "").trim()) return false;
+                if (!sameHomeworkQuestions(lesson.homeworkQuestions, def.homeworkQuestions)) return false;
                 if (Array.isArray(lesson.views) && lesson.views.length > 0) return false;
                 return true;
             }
@@ -6555,7 +6577,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var nowInitIso = new Date().toISOString();
                 state.data.lessons.forEach(function(l) {
                     if (l.published && !l.publishedAt) { l.publishedAt = nowInitIso; fixedAny = true; }
-                    if (!l.deadlineDays) { l.deadlineDays = 2; fixedAny = true; }
+                    if (!l.homeworkNoDeadline && !l.deadlineDays) { l.deadlineDays = 2; fixedAny = true; }
                 });
                 if (fixedAny) saveLocalState();
                 state.selectedBook = state.data.books[0] || "";
@@ -6701,8 +6723,60 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 return val;
             }
 
+            var _emergencyBackupKey = STORAGE_KEY + ":emergency_backup:v1";
+            var _autoRollingBackupKey = STORAGE_KEY + ":auto_backup:v1";
+            var _autoRollingBackupMetaKey = STORAGE_KEY + ":auto_backup_at:v1";
+            function buildCompactLocalBackup(dataObj, reason) {
+                if (!dataObj || typeof dataObj !== "object") return null;
+                var snap = sanitizeCloudValue(copyCloud(dataObj));
+                if (snap.aiConfig && typeof snap.aiConfig === "object") delete snap.aiConfig.geminiApiKey;
+                if (Array.isArray(snap.lessons) && typeof compactLessonsForCloud === "function") {
+                    snap.lessons = compactLessonsForCloud(snap.lessons);
+                }
+                return {
+                    app: "MosqueAcademy",
+                    schemaVersion: 3,
+                    exportedAt: new Date().toISOString(),
+                    source: "auto-guard:" + (reason || "snapshot"),
+                    data: snap
+                };
+            }
+            function saveEmergencyLocalBackup(dataObj, reason) {
+                try {
+                    var pkg = buildCompactLocalBackup(dataObj, reason);
+                    if (pkg) localStorage.setItem(_emergencyBackupKey, JSON.stringify(pkg));
+                } catch (_) {}
+            }
+            function maybeSaveAutoLocalBackup(dataObj) {
+                try {
+                    var lastMs = Number(localStorage.getItem(_autoRollingBackupMetaKey) || "0");
+                    if (Date.now() - lastMs < 6 * 3600 * 1000) return;
+                    var stCount = Object.keys((dataObj && dataObj.students) || {}).length;
+                    if (stCount === 0) return;
+                    var pkg = buildCompactLocalBackup(dataObj, "rolling-6h");
+                    if (pkg) {
+                        localStorage.setItem(_autoRollingBackupKey, JSON.stringify(pkg));
+                        localStorage.setItem(_autoRollingBackupMetaKey, String(Date.now()));
+                    }
+                } catch (_) {}
+            }
+
             function applyRemoteCloudState(remote) {
                 if (!remote || typeof remote !== "object") return;
+                var prevData = state.data;
+                var prevStCount = Object.keys((prevData && prevData.students) || {}).length;
+                var nextStCount = Object.keys((remote && remote.students) || {}).length;
+                var prevBooksCount = Array.isArray(prevData && prevData.books) ? prevData.books.length : 0;
+                var nextBooksCount = Array.isArray(remote && remote.books) ? remote.books.length : 0;
+                var isUnexpectedShrink = (prevStCount >= 5 && nextStCount <= prevStCount - 3) || (prevBooksCount >= 4 && nextBooksCount <= 1);
+                if (isUnexpectedShrink && state.session && state.session.role === "admin") {
+                    saveEmergencyLocalBackup(prevData, "remote-shrink");
+                    setTimeout(function() {
+                        try {
+                            notify("⚠️ تنبيه حماية: انخفضت بيانات السحابة فجأة (الطلاب: " + prevStCount + " ← " + nextStCount + "، الكتب: " + prevBooksCount + " ← " + nextBooksCount + "). تم حفظ نسخة طوارئ محلية تلقائياً لحماية البيانات السابقة.", "error");
+                        } catch (_) {}
+                    }, 300);
+                }
                 var prevPending = Object.assign({}, knownPendingKeys);
                 var privateAiKey = state.data.aiConfig && state.data.aiConfig.geminiApiKey || "";
                 state.data = remote;
@@ -6717,10 +6791,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var nowRemIso = new Date().toISOString();
                 state.data.lessons.forEach(function(l) {
                     if (l.published && !l.publishedAt) l.publishedAt = nowRemIso;
-                    if (!l.deadlineDays) l.deadlineDays = 2;
+                    if (!l.homeworkNoDeadline && !l.deadlineDays) l.deadlineDays = 2;
                 });
                 if (state.data.books.indexOf(state.selectedBook) === -1) state.selectedBook = state.data.books[0] || "";
                 saveLocalState();
+                if (!isUnexpectedShrink && state.session && state.session.role === "admin") {
+                    maybeSaveAutoLocalBackup(state.data);
+                }
 
                 var newPendingNames = [];
                 var curPendingMap = {};
@@ -6979,7 +7056,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     return;
                 }
                 if (op.kind === "restore") {
-                    if (!st) data.students[key] = copyCloud(op.student);
+                    if (op.replace === true || !st) data.students[key] = copyCloud(op.student);
                     else if (!st._progressEpoch) progressMaps.forEach(function(k) {
                         st[k] = Object.assign({}, op.student[k] || {}, st[k] || {});
                     });
@@ -7146,6 +7223,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             var _cloudRetryFailures = 0;
             var _activeFlushStartedAt = 0;
             var _lastFlushPayloadBytes = 0;
+            var _autoCompactLessonsOnNextFlush = false;
             function queueCloudOps(ops) {
                 ops.forEach(function(raw) {
                     var source = raw;
@@ -7287,6 +7365,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     }
                 });
             }
+            function isBuiltinLessonId(id) {
+                var s = String(id || "");
+                return s.indexOf("lesson_tuhfat_atfal_") === 0 ||
+                    s.indexOf("lesson_unwan_hikam_") === 0 ||
+                    s.indexOf("lesson_ajurrumiyya_") === 0 ||
+                    s.indexOf("lesson_fiqh_muyassar_") === 0 ||
+                    s.indexOf("lesson_sira_azmi_") === 0;
+            }
             function compactLessonsForCloud(lessonsArr) {
                 if (!Array.isArray(lessonsArr)) return lessonsArr;
                 return lessonsArr.filter(function(l) {
@@ -7363,26 +7449,44 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     });
                     if (roots.has("lessons") && Array.isArray(base.lessons)) {
                         base.lessons = compactLessonsForCloud(base.lessons);
+                    } else if (_autoCompactLessonsOnNextFlush && Array.isArray(base.lessons)) {
+                        var compactedCheck = compactLessonsForCloud(base.lessons);
+                        if (compactedCheck.length < base.lessons.length) {
+                            base.lessons = compactedCheck;
+                            roots.add("lessons");
+                        }
                     }
                     {
                         var fields = [];
+                        var deltaParts = [];
+                        var deltaBytes = 0;
                         roots.forEach(function(k) {
-                            if (base[k] !== undefined) fields.push(new fs.FieldPath(k), base[k]);
+                            if (base[k] !== undefined) {
+                                fields.push(new fs.FieldPath(k), base[k]);
+                                try {
+                                    var kbPart = new Blob([JSON.stringify(base[k])]).size;
+                                    deltaBytes += kbPart;
+                                    deltaParts.push(k + ": " + Math.round(kbPart / 1024) + "KB");
+                                } catch (_) {}
+                            }
                         });
                         students.forEach(function(k) {
-                            fields.push(new fs.FieldPath("students", k), Object.prototype.hasOwnProperty.call(base.students || {}, k) ? base.students[k] : fs.deleteField());
-                        });
-                        if (fields.length) {
+                            var sVal = Object.prototype.hasOwnProperty.call(base.students || {}, k) ? base.students[k] : fs.deleteField();
+                            fields.push(new fs.FieldPath("students", k), sVal);
                             try {
-                                var estBytes = new Blob([JSON.stringify(base)]).size;
-                                _lastFlushPayloadBytes = estBytes;
-                                if (estBytes > 1000000) {
-                                    var sizeErr = new Error("حجم الوثيقة (" + Math.round(estBytes / 1024) + "KB) قريب من أو يتجاوز حد Firestore (1024KB).");
-                                    sizeErr.code = "resource-exhausted";
-                                    throw sizeErr;
+                                if (Object.prototype.hasOwnProperty.call(base.students || {}, k)) {
+                                    var skb = new Blob([JSON.stringify(base.students[k])]).size;
+                                    deltaBytes += skb;
+                                    deltaParts.push("student(" + k + "): " + Math.round(skb / 1024) + "KB");
                                 }
-                            } catch (szEx) {
-                                if (szEx && szEx.code === "resource-exhausted") throw szEx;
+                            } catch (_) {}
+                        });
+                        _lastFlushPayloadBytes = deltaBytes;
+                        if (fields.length) {
+                            if (deltaBytes > 980000) {
+                                var sizeErr = new Error("حجم التعديلات المرسلة (" + Math.round(deltaBytes / 1024) + "KB) يتجاوز حد Firestore (1024KB) — [" + deltaParts.join("، ") + "].");
+                                sizeErr.code = "resource-exhausted";
+                                throw sizeErr;
                             }
                             tx.update.apply(tx, [ref].concat(fields));
                         }
@@ -7393,12 +7497,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var flushTimer = null;
                 var timeoutPromise = new Promise(function(_, rej) {
                     flushTimer = setTimeout(function() {
-                        rej({ code: "timeout", message: "انتهت مهلة الاتصال بالخادم (20 ثانية). تحقق من استقرار الشبكة أو حجم البيانات (" + Math.round(_lastFlushPayloadBytes / 1024) + "KB)." });
+                        rej({ code: "timeout", message: "انتهت مهلة الاتصال بالخادم (20 ثانية). تحقق من استقرار الشبكة أو حجم التعديل (" + Math.round(_lastFlushPayloadBytes / 1024) + "KB)." });
                     }, 20000);
                 });
                 activeFlush = Promise.race([txPromise, timeoutPromise]).then(function(result) {
                     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
                     _cloudRetryFailures = 0;
+                    _autoCompactLessonsOnNextFlush = false;
                     ++pullSequence;
                     items.forEach(function(item) {
                         if (!result.acknowledged.has(item.id) && !result.discarded.has(item.id)) return;
@@ -7429,6 +7534,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     var errCode = (err && err.code) ? String(err.code) : "";
                     var errMsg = (err && err.message) ? String(err.message) : String(err || "");
                     console.warn("Cloud changes retained:", errCode, errMsg);
+                    var isSizeErr = (errCode === "resource-exhausted" || /maximum.*size|exceeds.*1,?048,?576|too large/i.test(errMsg));
+                    if (isSizeErr && !_autoCompactLessonsOnNextFlush) {
+                        _autoCompactLessonsOnNextFlush = true;
+                        state.lastCloudErrorCode = "doc-too-large";
+                        state.lastCloudErrorMessage = "جاري ضغط الدروس المدمجة المكررة على السحابة لإكمال المزامنة...";
+                        setCloudStatusPill("جاري ضغط الدروس وإعادة المزامنة...", "saving");
+                        setTimeout(function() { if (navigator.onLine !== false) flushCloudOutbox(); }, 300);
+                        return false;
+                    }
                     var isPerm = (errCode === "permission-denied" || errCode === "unauthenticated" || /permission|unauthenticated/i.test(errMsg));
                     if (isPerm && !_anonFallbackTried && state.auth && state.fbAuth && !state.auth.currentUser && typeof state.fbAuth.signInAnonymously === "function") {
                         _anonFallbackTried = true;
@@ -7446,7 +7560,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         state.lastCloudErrorCode = "permission-denied";
                         state.lastCloudErrorMessage = errMsg || "Missing or insufficient permissions.";
                         setCloudStatusPill("⚠️ صلاحيات السحابة مغلقة • اضغط للحل", "error");
-                    } else if (errCode === "resource-exhausted" || /maximum.*size|exceeds.*1,?048,?576|too large/i.test(errMsg)) {
+                    } else if (isSizeErr) {
                         state.lastCloudErrorCode = "doc-too-large";
                         state.lastCloudErrorMessage = errMsg || "تجاوزت البيانات الحد الأقصى لوثيقة Firestore (1MB).";
                         setCloudStatusPill("⚠️ حجم البيانات كبير جداً • اضغط للتفاصيل", "error");
@@ -11582,28 +11696,70 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 try {
                     var raw = JSON.parse(await file.text());
                     var incoming = raw && raw.data ? raw.data : raw;
-                    if (!incoming || !Array.isArray(incoming.books) || !Array.isArray(incoming.lessons) || !Array.isArray(incoming.exams) || typeof incoming.students !== "object") {
+                    if (!incoming || !Array.isArray(incoming.books) || !Array.isArray(incoming.lessons) || !Array.isArray(incoming.exams) || !incoming.students || typeof incoming.students !== "object" || Array.isArray(incoming.students)) {
                         throw new Error("invalid");
                     }
+                    var curStudents = (state.data && state.data.students) || {};
+                    var curKeys = Object.keys(curStudents);
+                    var incKeys = Object.keys(incoming.students || {});
+                    var extraKeys = curKeys.filter(function(k) { return !Object.prototype.hasOwnProperty.call(incoming.students, k); });
+                    var shrinkWarn = (curKeys.length >= 5 && incKeys.length < curKeys.length)
+                        ? ("\n⚠️ تنبيه: النسخة تحتوي على (" + incKeys.length + ") طالباً بينما لديك حالياً (" + curKeys.length + ") طالباً.")
+                        : "";
                     var ok = await showDialog({
                         title: "استعادة نسخة احتياطية",
-                        message: "سيتم استبدال بيانات المنصة الحالية بالنسخة المختارة. هل تريد المتابعة؟",
-                        confirmText: "نعم، استعادة"
+                        message: "سيتم استعادة (" + incKeys.length + ") طالباً و(" + incoming.books.length + ") كتب و(" + incoming.exams.length + ") اختبارات." + shrinkWarn + "\nسيتم حفظ نسخة طوارئ من البيانات الحالية محلياً قبل البدء.",
+                        confirmText: "نعم، متابعة"
                     });
                     if (!ok) return;
+
+                    var replaceAllStudents = false;
+                    if (extraKeys.length > 0) {
+                        replaceAllStudents = await showDialog({
+                            title: "طريقة استعادة الطلاب",
+                            message: "يوجد حالياً (" + extraKeys.length + ") طلاب غير موجودين في ملف النسخة الاحتياطية.\nاضغط «استبدال كامل» لحذفهم واعتماد طلاب النسخة فقط (ومطابقة جميع الأسماء والدرجات)، أو «إلغاء» للدمج مع الإبقاء عليهم.",
+                            confirmText: "استبدال كامل",
+                            danger: true
+                        });
+                    }
+
+                    saveEmergencyLocalBackup(state.data, "pre-restore");
+                    var privateAiKey = state.data && state.data.aiConfig && state.data.aiConfig.geminiApiKey || "";
                     incoming.branding = incoming.branding || JSON.parse(JSON.stringify(INITIAL_DATA.branding));
                     incoming.students = incoming.students || {};
                     incoming.books = incoming.books.length ? incoming.books : [];
+                    incoming.aiConfig = Object.assign({}, incoming.aiConfig || {}, { geminiApiKey: privateAiKey });
+
+                    var nextLocalStudents = replaceAllStudents ? copyCloud(incoming.students) : Object.assign({}, curStudents, copyCloud(incoming.students));
+                    incoming.students = nextLocalStudents;
                     state.data = incoming;
-                    state.selectedBook = incoming.books[0] || "";
-                    var restoredFields = Object.assign({}, incoming);
+                    normalizeAllBooksToFourByFour(state.data, false);
+                    state.selectedBook = state.data.books[0] || "";
+
+                    var restoredFields = Object.assign({}, state.data);
                     delete restoredFields.students;
-                    queueCloudOps([{ kind: "root", fields: restoredFields }].concat(Object.entries(incoming.students).map(function(pair) {
-                        return { kind: "restore", key: pair[0], student: pair[1] };
-                    })));
+                    if (restoredFields.aiConfig && typeof restoredFields.aiConfig === "object") {
+                        restoredFields.aiConfig = Object.assign({}, restoredFields.aiConfig);
+                        delete restoredFields.aiConfig.geminiApiKey;
+                    }
+                    if (Array.isArray(restoredFields.lessons)) {
+                        restoredFields.lessons = compactLessonsForCloud(restoredFields.lessons);
+                    }
+                    var ops = [{ kind: "root", fields: restoredFields }];
+                    if (replaceAllStudents) {
+                        extraKeys.forEach(function(ek) { ops.push({ kind: "delete", key: ek }); });
+                    }
+                    Object.entries(copyCloud(incoming.students)).forEach(function(pair) {
+                        if (replaceAllStudents && extraKeys.indexOf(pair[0]) !== -1) return;
+                        ops.push({ kind: "restore", key: pair[0], student: pair[1], replace: !!replaceAllStudents });
+                    });
+                    saveLocalState();
+                    queueCloudOps(ops);
                     applyBrandingUI();
                     renderAdminDashboard();
-                    notify("تم استيراد النسخة محلياً. تُدمج درجاتها دون استبدال الدرجات الموجودة في السحابة.", "success");
+                    notify(replaceAllStudents
+                        ? "تم استبدال بيانات المنصة بالكامل محلياً وجاري رفعها للسحابة (" + incKeys.length + " طالباً) ✓"
+                        : "تم استيراد النسخة ودمجها محلياً وجاري رفعها للسحابة ✓", "success");
                 } catch (err) {
                     notify("تعذر استيراد الملف: تأكد أنه نسخة احتياطية صحيحة.", "error");
                 }
@@ -16523,7 +16679,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if (exAud) { try { exAud.pause(); } catch (_) {} exAud.removeAttribute("src"); }
                     document.getElementById("existing-lesson-audio-box").classList.add("hidden-view");
                     document.getElementById("audio-trimmer-box").classList.add("hidden-view");
-                    syncStateToCloud({ lessons: state.data.lessons });
+                    queueCloudOps([{ kind: "school-content", map: "lessons", target: srcLesson.id, record: srcLesson }]);
                     renderAdminLessons();
                     notify("تم حذف الصوت من الدرس بنجاح ✓", "success");
                 });
@@ -16569,7 +16725,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     if (exAud) { try { exAud.pause(); } catch (_) {} exAud.removeAttribute("src"); }
                     document.getElementById("existing-lesson-audio-box").classList.add("hidden-view");
                     document.getElementById("audio-trimmer-box").classList.add("hidden-view");
-                    syncStateToCloud({ lessons: state.data.lessons });
+                    queueCloudOps([
+                        { kind: "school-content", map: "lessons", target: srcLesson.id, record: srcLesson },
+                        { kind: "school-content", map: "lessons", target: dstLesson.id, record: dstLesson }
+                    ]);
                     renderAdminLessons();
                     notify("تم نقل الصوت إلى «" + dstLesson.title + "» بنجاح ✓", "success");
                 });
@@ -17449,7 +17608,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (!Array.isArray(lesson.homeworkQuestions)) lesson.homeworkQuestions = [];
                         if (mode === "replace") lesson.homeworkQuestions = JSON.parse(JSON.stringify(lessonAiGeneratedQs));
                         else lesson.homeworkQuestions = lesson.homeworkQuestions.concat(JSON.parse(JSON.stringify(lessonAiGeneratedQs)));
-                        syncStateToCloud({ lessons: state.data.lessons });
+                        queueCloudOps([{ kind: "school-content", map: "lessons", target: lesson.id, record: lesson }]);
                         closeModal("modal-lesson-ai-hw");
                         renderAdminLessons();
                         notify("تم اعتماد " + lessonAiGeneratedQs.length + " أسئلة لواجب الدرس بنجاح!", "success");
@@ -17929,7 +18088,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (!okQ) return;
                         var dp = delHwQ.getAttribute("data-del-hw-q").split("|");
                         var tl = state.data.lessons.find(function(x) { return x.id === dp[0]; });
-                        if (tl) { tl.homeworkQuestions.splice(parseInt(dp[1], 10), 1); syncStateToCloud({ lessons: state.data.lessons }); renderAdminLessons(); notify("تم حذف السؤال", "info"); }
+                        if (tl) { tl.homeworkQuestions.splice(parseInt(dp[1], 10), 1); queueCloudOps([{ kind: "school-content", map: "lessons", target: tl.id, record: tl }]); renderAdminLessons(); notify("تم حذف السؤال", "info"); }
                         return;
                     }
 
@@ -17939,7 +18098,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (!okEq) return;
                         var dep = delExamQ.getAttribute("data-del-exam-q").split("|");
                         var tex = state.data.exams.find(function(x) { return x.id === dep[0]; });
-                        if (tex) { tex.questions.splice(parseInt(dep[1], 10), 1); syncStateToCloud({ exams: state.data.exams }); renderAdminExams(); notify("تم حذف السؤال من الاختبار", "info"); }
+                        if (tex) { tex.questions.splice(parseInt(dep[1], 10), 1); queueCloudOps([{ kind: "school-content", map: "exams", target: tex.id, record: tex }]); renderAdminExams(); notify("تم حذف السؤال من الاختبار", "info"); }
                         return;
                     }
 
@@ -18038,7 +18197,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                             lExt.forceShowNow = true;
                             lExt.publishedAt = new Date().toISOString();
                             lExt.deadlineDays = Math.max(2, Number(lExt.deadlineDays) || 2);
-                            syncStateToCloud({ lessons: state.data.lessons }); renderAdminLessons();
+                            queueCloudOps([{ kind: "school-content", map: "lessons", target: lExt.id, record: lExt }]); renderAdminLessons();
                             notify("تم تمديد مهلة واجب الدرس يومين إضافيين (48 ساعة من الآن) ⏰", "success");
                         }
                         return;
@@ -18167,12 +18326,14 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         var okL = await showDialog({ title: "حذف درس", message: "هل أنت متأكد من حذف هذا الدرس؟", confirmText: "نعم، حذف" });
                         if (!okL) return;
                         var did = delLessonBtn.getAttribute("data-del-lesson");
-                        if (did && (did.indexOf("lesson_tuhfat_atfal_") === 0 || did.indexOf("lesson_unwan_hikam_") === 0 || did.indexOf("lesson_ajurrumiyya_") === 0)) {
+                        var delLessonOps = [{ kind: "school-content", map: "lessons", target: did, record: null }];
+                        if (isBuiltinLessonId(did)) {
                             if (!state.data.deletedBuiltinLessons) state.data.deletedBuiltinLessons = {};
                             state.data.deletedBuiltinLessons[did] = true;
+                            delLessonOps.push({ kind: "root", fields: { deletedBuiltinLessons: state.data.deletedBuiltinLessons } });
                         }
                         state.data.lessons = state.data.lessons.filter(function(x) { return x.id !== did; });
-                        syncStateToCloud({ lessons: state.data.lessons, deletedBuiltinLessons: state.data.deletedBuiltinLessons || {} }); renderAdminLessons(); renderAdminOverview(); notify("تم حذف الدرس", "info");
+                        queueCloudOps(delLessonOps); renderAdminLessons(); renderAdminOverview(); notify("تم حذف الدرس", "info");
                         return;
                     }
 
@@ -18182,7 +18343,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (!okE) return;
                         var eid = delExamBtn.getAttribute("data-del-exam");
                         state.data.exams = state.data.exams.filter(function(x) { return x.id !== eid; });
-                        syncStateToCloud({ exams: state.data.exams }); renderAdminExams(); renderAdminOverview(); notify("تم حذف الاختبار", "info");
+                        queueCloudOps([{ kind: "school-content", map: "exams", target: eid, record: null }]); renderAdminExams(); renderAdminOverview(); notify("تم حذف الاختبار", "info");
                         return;
                     }
 
@@ -18976,19 +19137,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (!p) return "انتهت صلاحية طلب الحذف أو تم تنفيذه مسبقاً.";
                 delete aiAgentState.pendingDeletes[delId];
                 if (p.targetType === "lesson") {
-                    if (p.resolvedId && (p.resolvedId.indexOf("lesson_tuhfat_atfal_") === 0 || p.resolvedId.indexOf("lesson_unwan_hikam_") === 0 || p.resolvedId.indexOf("lesson_ajurrumiyya_") === 0)) {
+                    var aiDelOps = [{ kind: "school-content", map: "lessons", target: p.resolvedId, record: null }];
+                    if (isBuiltinLessonId(p.resolvedId)) {
                         state.data.deletedBuiltinLessons = state.data.deletedBuiltinLessons || {};
                         state.data.deletedBuiltinLessons[p.resolvedId] = true;
+                        aiDelOps.push({ kind: "root", fields: { deletedBuiltinLessons: state.data.deletedBuiltinLessons } });
                     }
                     state.data.lessons = (state.data.lessons || []).filter(function(x) { return x.id !== p.resolvedId; });
-                    syncStateToCloud({ lessons: state.data.lessons, deletedBuiltinLessons: state.data.deletedBuiltinLessons || {} });
+                    queueCloudOps(aiDelOps);
                 } else if (p.targetType === "student") {
                     delete state.data.students[p.resolvedKey];
                     saveLocalState();
                     queueCloudOps([{ kind: "delete", key: p.resolvedKey }]);
                 } else if (p.targetType === "exam") {
                     state.data.exams = (state.data.exams || []).filter(function(x) { return x.id !== p.resolvedId; });
-                    syncStateToCloud({ exams: state.data.exams });
+                    queueCloudOps([{ kind: "school-content", map: "exams", target: p.resolvedId, record: null }]);
                 } else if (p.targetType === "attendance") {
                     var found = resolveStudentEntry(p.resolvedKey);
                     if (found && found.student) {

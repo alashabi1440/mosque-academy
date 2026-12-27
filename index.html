@@ -348,33 +348,23 @@ Check your Browserslist config to be sure that your targets are set up correctly
         }
         .student-course-toolbar,
         .admin-course-toolbar {
-            position: sticky;
-            top: var(--main-navbar-h, 118px);
-            z-index: 38;
+            position: static;
             background: #ffffff;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
             padding: 0.45rem 0.65rem !important;
             border-width: 1px !important;
-            border-top-width: 0 !important;
-            border-radius: 0 0 0.9rem 0.9rem !important;
+            border-radius: 0.9rem !important;
         }
-        .student-course-toolbar.course-toolbar-animating,
-        .admin-course-toolbar.course-toolbar-animating {
-            will-change: transform, opacity;
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
-        }
-        .student-course-toolbar.course-toolbar-scroll-hidden,
-        .admin-course-toolbar.course-toolbar-scroll-hidden {
+        #btn-scroll-to-top {
             opacity: 0;
+            transform: translateY(12px) scale(0.92);
             pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.15s ease;
         }
-        .admin-course-toolbar {
-            z-index: 34;
-        }
-        @media (min-width: 768px) {
-            .admin-course-toolbar {
-                top: calc(var(--main-navbar-h, 118px) + var(--admin-top-nav-h, 52px));
-            }
+        #btn-scroll-to-top.is-visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
         }
         .course-toolbar-compact > * + * {
             margin-top: 0.35rem !important;
@@ -460,7 +450,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
             opacity: 0.95 !important;
         }
         #student-top-nav {
-            top: calc(var(--main-navbar-h, 118px) + max(0px, var(--student-course-toolbar-h, 0px) - var(--student-course-toolbar-hide, 0px)));
+            top: var(--main-navbar-h, 118px);
             z-index: 37;
         }
         /* Course/book navigation is sticky in the lesson list, hidden in reader, homework, active quiz/exam runner, or quiz result. */
@@ -6551,70 +6541,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 document.documentElement.style.setProperty("--admin-top-nav-h", adNavH + "px");
             }
 
-            var courseToolbarScrollState = {
-                lastY: 0,
-                offset: 0,
-                lastDir: 0,
-                snapTimer: null,
-                rafPending: false
-            };
-
-            function getActiveStickyCourseToolbar() {
-                var stPortal = document.getElementById("view-student-portal");
-                if (stPortal && !stPortal.classList.contains("hidden-view")) {
-                    var stBar = document.getElementById("student-course-toolbar");
-                    if (stBar && !stBar.classList.contains("course-toolbar-hidden") && !stBar.classList.contains("course-toolbar-static") && getComputedStyle(stBar).position === "sticky" && getComputedStyle(stBar).display !== "none") {
-                        return stBar;
-                    }
-                    return null;
-                }
-                var adPortal = document.getElementById("view-admin-portal");
-                var adLessons = document.getElementById("ad-panel-lessons");
-                if (adPortal && !adPortal.classList.contains("hidden-view") && adLessons && !adLessons.classList.contains("hidden-view")) {
-                    var adBar = document.getElementById("admin-course-toolbar");
-                    if (adBar && getComputedStyle(adBar).position === "sticky" && getComputedStyle(adBar).display !== "none") {
-                        return adBar;
-                    }
-                }
-                return null;
-            }
-
-            function applyCourseToolbarScrollOffset(bar, offset, animate) {
-                var allBars = [document.getElementById("student-course-toolbar"), document.getElementById("admin-course-toolbar")];
-                allBars.forEach(function(el) {
-                    if (!el) return;
-                    if (el !== bar) {
-                        el.classList.remove("course-toolbar-animating", "course-toolbar-scroll-hidden");
-                        el.style.transform = "";
-                    }
-                });
-                if (!bar) {
-                    document.documentElement.style.setProperty("--student-course-toolbar-hide", "0px");
-                    return;
-                }
-                var maxHide = Math.ceil((bar.offsetHeight || bar.getBoundingClientRect().height || 120) + 16);
-                var clamped = Math.max(0, Math.min(maxHide, offset));
-                courseToolbarScrollState.offset = clamped;
-                bar.classList.toggle("course-toolbar-animating", !!animate);
-                bar.style.transform = clamped > 0.5 ? ("translate3d(0, " + (-Math.round(clamped)) + "px, 0)") : "";
-                bar.classList.toggle("course-toolbar-scroll-hidden", clamped >= maxHide - 2);
-                if (bar.id === "student-course-toolbar") {
-                    document.documentElement.style.setProperty("--student-course-toolbar-hide", Math.round(clamped) + "px");
-                } else {
-                    document.documentElement.style.setProperty("--student-course-toolbar-hide", "0px");
-                }
-            }
-
-            function resetCourseToolbarScrollHide(animate) {
-                if (courseToolbarScrollState.snapTimer) {
-                    clearTimeout(courseToolbarScrollState.snapTimer);
-                    courseToolbarScrollState.snapTimer = null;
-                }
-                courseToolbarScrollState.offset = 0;
-                courseToolbarScrollState.lastDir = 0;
-                courseToolbarScrollState.lastY = Math.max(0, window.scrollY || window.pageYOffset || 0);
-                var bar = getActiveStickyCourseToolbar();
-                applyCourseToolbarScrollOffset(bar, 0, !!animate);
+            function resetCourseToolbarScrollHide() {
+                document.documentElement.style.setProperty("--student-course-toolbar-hide", "0px");
             }
 
             function initStickyPortalNavSync() {
@@ -6624,44 +6552,26 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if (nav && typeof ResizeObserver === "function") {
                     try { new ResizeObserver(syncMainNavbarHeightVar).observe(nav); } catch (_) {}
                 }
-                courseToolbarScrollState.lastY = Math.max(0, window.scrollY || window.pageYOffset || 0);
-                window.addEventListener("scroll", function() {
-                    if (courseToolbarScrollState.rafPending) return;
-                    courseToolbarScrollState.rafPending = true;
-                    requestAnimationFrame(function() {
-                        courseToolbarScrollState.rafPending = false;
-                        var y = Math.max(0, window.scrollY || window.pageYOffset || 0);
-                        var delta = y - courseToolbarScrollState.lastY;
-                        courseToolbarScrollState.lastY = y;
-                        var bar = getActiveStickyCourseToolbar();
-                        if (!bar) {
-                            applyCourseToolbarScrollOffset(null, 0, false);
-                            return;
-                        }
-                        var maxHide = Math.ceil((bar.offsetHeight || bar.getBoundingClientRect().height || 120) + 16);
-                        if (y <= 40) {
-                            applyCourseToolbarScrollOffset(bar, 0, true);
-                            return;
-                        }
-                        var atBottom = (y + window.innerHeight) >= (document.documentElement.scrollHeight - 4);
-                        if (atBottom && delta < 0) return;
-                        if (Math.abs(delta) < 1) return;
-                        courseToolbarScrollState.lastDir = delta > 0 ? 1 : -1;
-                        var nextOffset = courseToolbarScrollState.offset + delta;
-                        applyCourseToolbarScrollOffset(bar, nextOffset, false);
-                        if (courseToolbarScrollState.snapTimer) clearTimeout(courseToolbarScrollState.snapTimer);
-                        courseToolbarScrollState.snapTimer = setTimeout(function() {
-                            var activeBar = getActiveStickyCourseToolbar();
-                            if (!activeBar) return;
-                            var curMax = Math.ceil((activeBar.offsetHeight || activeBar.getBoundingClientRect().height || 120) + 16);
-                            var curOff = courseToolbarScrollState.offset;
-                            if (curOff > 0 && curOff < curMax) {
-                                var shouldHide = courseToolbarScrollState.lastDir > 0 ? (curOff > curMax * 0.35) : (curOff > curMax * 0.7);
-                                applyCourseToolbarScrollOffset(activeBar, shouldHide ? curMax : 0, true);
-                            }
-                        }, 150);
+                var topBtn = document.getElementById("btn-scroll-to-top");
+                if (topBtn) {
+                    var syncTopBtn = function() {
+                        var y = window.scrollY || window.pageYOffset || 0;
+                        topBtn.classList.toggle("is-visible", y > 240);
+                    };
+                    var topRaf = false;
+                    window.addEventListener("scroll", function() {
+                        if (topRaf) return;
+                        topRaf = true;
+                        requestAnimationFrame(function() {
+                            topRaf = false;
+                            syncTopBtn();
+                        });
+                    }, { passive: true });
+                    topBtn.addEventListener("click", function() {
+                        window.scrollTo({ top: 0, behavior: "smooth" });
                     });
-                }, { passive: true });
+                    syncTopBtn();
+                }
             }
 
             function openModal(id) {
@@ -9604,9 +9514,19 @@ Check your Browserslist config to be sure that your targets are set up correctly
             function scrollStudentRailToItem(rail, selector) {
                 if (!rail || !selector) return;
                 var target = rail.querySelector(selector);
-                if (!target || typeof target.scrollIntoView !== "function") return;
+                if (!target) return;
                 var move = function() {
-                    target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+                    var railRect = rail.getBoundingClientRect();
+                    var itemRect = target.getBoundingClientRect();
+                    if (!railRect.width || !itemRect.width) return;
+                    var deltaX = (itemRect.left + itemRect.width / 2) - (railRect.left + railRect.width / 2);
+                    if (Math.abs(deltaX) < 2) return;
+                    var nextLeft = rail.scrollLeft + deltaX;
+                    if (typeof rail.scrollTo === "function") {
+                        rail.scrollTo({ left: nextLeft, behavior: "smooth" });
+                    } else {
+                        rail.scrollLeft = nextLeft;
+                    }
                 };
                 if (typeof requestAnimationFrame === "function") requestAnimationFrame(move);
                 else setTimeout(move, 0);
@@ -10256,9 +10176,12 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }
             function scrollToTodayLessonCard(containerEl) {
                 if (!containerEl) return;
+                var scrolled = false;
                 var doScroll = function() {
+                    if (scrolled) return;
                     var target = containerEl.querySelector('[data-today-lesson-card="1"]') || containerEl.querySelector('[data-current-lesson-card="1"]');
                     if (target && target.offsetParent !== null && typeof target.scrollIntoView === "function") {
+                        scrolled = true;
                         target.scrollIntoView({ behavior: "smooth", block: "center" });
                     }
                 };
@@ -20208,6 +20131,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
             </div>
         </div>
     </div>
+    <button type="button" id="btn-scroll-to-top" aria-label="العودة لأعلى الصفحة" title="العودة لأعلى الصفحة" class="no-print btn-tap fixed right-3.5 sm:right-5 bottom-[calc(env(safe-area-inset-bottom,0px)+4.9rem)] md:bottom-5 z-40 w-11 h-11 rounded-full bg-[#064E3B] hover:bg-[#065F46] text-white border-2 border-amber-400/80 shadow-lg flex items-center justify-center cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+    </button>
     <canvas id="celebration-fireworks-canvas" class="fixed inset-0 pointer-events-none z-[9999] hidden-view"></canvas>
 </body>
 </html>

@@ -11605,9 +11605,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 };
                 if (kind === "homework") {
                     saveHomeworkLockState();
-                    recordStudentLessonActivity(targetId, "open");
+                    try { trackStudentLessonActivity(targetId, "open"); } catch (_) {}
                 } else if (kind === "exam") {
-                    recordExamView(targetId);
+                    try { recordExamView(targetId); } catch (_) {}
                 }
 
                 document.getElementById("student-hw-list-view").classList.add("hidden-view");
@@ -13429,12 +13429,44 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 return status==="حضور"?mosqueV5Grade(prefix+"Present"):status==="استئذان"?mosqueV5Grade(prefix+"Excused"):0;
             }
             function mosqueAttendanceMax(book,date,kind){return Math.max(mosqueAttendancePoints(book,date,kind,"حضور"),mosqueAttendancePoints(book,date,kind,"استئذان"));}
-            function mosqueMatnKind(book,date){
-                if(mosqueMode(book)==="weekly")return "weekly";
-                return mosqueDateValid(date)&&mosqueReviewDateForWeek(book,mosqueWeek(date))===date?"gather":"daily";
+            var MATN_FINAL_BOOK_MAX = 20;
+            function mosqueBookHasMatnRecitation(book) {
+                var b = String(book || "").trim();
+                if (!b) return false;
+                if (b === "الفقه الميسر" || b === "مختصر السيرة النبوية") return false;
+                var c = typeof mosqueCourseForBook === "function" ? mosqueCourseForBook(b) : null;
+                if (c && c.attendanceOnly) return false;
+                return b === "الأصول الثلاثة وأدلتها" ||
+                    b === "عنوان الحكم" ||
+                    b === "الآجرومية" ||
+                    b === "تحفة الأطفال" ||
+                    b === "تحفة الأطفال (٢)" ||
+                    b === "تحفة الأطفال والغلمان في تجويد القرآن";
             }
-            function mosqueMatnKey(book,date,kind){return JSON.stringify(kind==="weekly"?[book,date,"weekly"]:[book,date]);}
-            function mosqueMatnPoints(book,date,kind){return mosqueV5Grade({daily:"matnDaily",weekly:"matnWeekly",gather:"matnGather"}[kind||mosqueMatnKind(book,date)]);}
+            function mosqueFinalMatnKey(book) {
+                return JSON.stringify([String(book || ""), "final_matn"]);
+            }
+            function mosqueGetFinalMatnRecord(st, book) {
+                if (!st || !book || !mosqueBookHasMatnRecitation(book)) return null;
+                var map = st.matnGrades || {};
+                var direct = map[mosqueFinalMatnKey(book)];
+                if (direct && Number.isFinite(Number(direct.points))) return direct;
+                var list = Object.values(map).filter(function(r) { return r && r.book === book && r.kind === "final"; });
+                return list.length ? list[list.length - 1] : null;
+            }
+            function mosqueMatnKind(book,date){
+                if(!mosqueBookHasMatnRecitation(book))return "";
+                return "final";
+            }
+            function mosqueMatnKey(book,date,kind){
+                if(kind==="final")return mosqueFinalMatnKey(book);
+                return JSON.stringify(kind==="weekly"?[book,date,"weekly"]:[book,date]);
+            }
+            function mosqueMatnPoints(book,date,kind){
+                if(!mosqueBookHasMatnRecitation(book))return 0;
+                if(!kind || kind==="final")return MATN_FINAL_BOOK_MAX;
+                return mosqueV5Grade({daily:"matnDaily",weekly:"matnWeekly",gather:"matnGather"}[kind]) || MATN_FINAL_BOOK_MAX;
+            }
             // Derive legacy four-day lesson dates from the first book week, without changing stored lessons.
             function mosqueBookWeekAnchor(book, lessons){
                 var configured=mosqueCourseStartDate(book);
@@ -13765,7 +13797,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var revEarned = Math.round(revRows.reduce(function(n, r) { return n + (Number(r.points) || 0); }, 0) * 10) / 10;
                 var revMax = Math.round(revRows.reduce(function(n, r) { return n + (Number(r.max) || 2); }, 0) * 10) / 10;
                 var bonus = (mode === "daily" && book === firstDaily) ? (Number(a.bonus) || 0) : 0;
-                var bookMatnRows = allMatn.filter(function(r) { return r.book === book; });
+                var hasMatnForBook = mosqueBookHasMatnRecitation(book);
+                var rawBookMatn = hasMatnForBook ? allMatn.filter(function(r) { return r.book === book; }) : [];
+                var finalMatnRec = hasMatnForBook ? mosqueGetFinalMatnRecord(st, book) : null;
+                var bookMatnRows = finalMatnRec ? [finalMatnRec] : rawBookMatn;
                 var mt = mosqueMatnTotals(bookMatnRows);
                 var bookPages = mosqueMatnTotalPages(bookMatnRows);
                 var adj = Math.round(allAdj.filter(function(x) { return x.book === book; }).reduce(function(sum, x) { return sum + (Number(x.points) || 0); }, 0) * 10) / 10;
@@ -14216,32 +14251,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 return mosqueMatnKind(book,date);
             }
             function mosqueRollMatnRow(st,book,date,kind,enabled) {
-                if(!kind||typeof mosqueSetMatnResult!=="function")return "";
-                var max=Number(mosqueMatnPoints(book,date,kind)), plan=mosqueMatnEffectivePlan(book,date,kind);
-                var old=(st.matnGrades||{})[mosqueMatnKey(book,date,kind)];
-                if(!old)old=Object.values(st.matnGrades||{}).find(function(r){return r&&r.book===book&&r.date===date&&(r.kind||kind)===kind;});
-                var score=old&&Number.isFinite(old.points)?old.points:null;
-                if(!Number.isFinite(max)||max<=0)return "";
-                var dis=enabled&&plan?'':' disabled';
-                var sKey=getStudentStorageKey(st);
+                if(!mosqueBookHasMatnRecitation(book))return "";
+                var max = MATN_FINAL_BOOK_MAX;
+                var old = mosqueGetFinalMatnRecord(st, book);
+                var score = old && Number.isFinite(Number(old.points)) ? Number(old.points) : null;
+                var sKey = getStudentStorageKey(st);
                 var badgeCls = score===null ? 'bg-slate-100 text-slate-600' : (score>0 ? 'bg-teal-50 text-teal-900 border border-teal-200' : 'bg-red-50 text-red-700 border border-red-200');
-                var pgHtml = old ? formatMatnPagesHtml(old.pages) : "";
-                var rngHtml = old ? mosqueMatnRangeHtml(old, true) : "";
-                var html='<div class="mosque-roll-matn space-y-1" aria-label="تسميع المقرر">' +
+                return '<div class="mosque-roll-matn space-y-1" aria-label="تسميع آخر الكتاب">' +
                     '<div class="flex flex-wrap gap-1.5 items-center">' +
-                        '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-extrabold '+badgeCls+'">' + svgIcon("mic","w-3 h-3 shrink-0") + ' التسميع: '+(score===null?'لم يُرصد':'<bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(score)+' / '+formatScoreNum(old.max)+'</bdi>')+'</span>';
-                html+='<button type="button" data-roll-matn="'+max+'" data-roll-matn-email="'+esc(st.email)+'"'+dis+' aria-pressed="'+(score===max)+'" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold cursor-pointer '+(score===max?'bg-[#064E3B] text-white border-[#064E3B]':'bg-white hover:bg-emerald-50 text-[#064E3B] border-emerald-300')+'">سمّع ('+max+')</button>';
-                html+='<button type="button" data-roll-matn="0" data-roll-matn-email="'+esc(st.email)+'"'+dis+' aria-pressed="'+(score===0)+'" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold cursor-pointer '+(score===0?'bg-red-600 text-white border-red-700':'bg-white hover:bg-red-50 text-red-700 border-red-200')+'">لم يسمّع</button>';
-                html+='<button type="button" data-mqe-kind="matn" data-mqe-student="'+esc(sKey)+'" data-mqe-book="'+esc(book)+'" data-mqe-date="'+esc(date)+'" data-mqe-matn-kind="'+esc(kind)+'" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-[11px] font-extrabold cursor-pointer">' + svgIcon("edit","w-3 h-3 shrink-0") + '<span>'+(pgHtml||rngHtml?'تعديل التفاصيل':'تفاصيل التسميع')+'</span></button>';
-                if(old)html+='<button type="button" data-roll-matn="clear" data-roll-matn-email="'+esc(st.email)+'"'+(enabled?'':' disabled')+' class="px-2 py-1 rounded-lg text-slate-500 hover:text-red-700 text-[11px] font-bold cursor-pointer">إلغاء</button>';
-                html+='</div>';
-                if(pgHtml||rngHtml){
-                    html+='<div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-700 bg-teal-50/60 border border-teal-200/70 rounded-lg px-2 py-1">' +
-                        (pgHtml?'<span class="px-1.5 py-0.5 rounded bg-white border border-teal-200 text-teal-900 font-extrabold">المقدار: '+pgHtml+'</span>':'') +
-                        (rngHtml?'<span class="font-bold">'+rngHtml+'</span>':'') +
-                    '</div>';
-                }
-                return html+'</div>';
+                        '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-extrabold '+badgeCls+'">' + svgIcon("mic","w-3 h-3 shrink-0") + ' تسميع آخر الكتاب: '+(score===null?'لم يُرصد':'<bdi dir="ltr" class="inline-block font-black">'+formatScoreNum(score)+' / '+max+'</bdi>')+'</span>' +
+                        '<button type="button" data-mqe-kind="matn" data-mqe-student="'+esc(sKey)+'" data-mqe-book="'+esc(book)+'" data-mqe-date="'+esc(date)+'" data-mqe-matn-kind="final" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-[11px] font-extrabold cursor-pointer">' + svgIcon("edit","w-3 h-3 shrink-0") + '<span>'+(score===null?'رصد التسميع (من 20)':'تعديل الدرجة (من 20)')+'</span></button>' +
+                    '</div>' +
+                '</div>';
             }
             function mosqueRollStudentSummary(st){
                 var g=getStudentGeneralScore(st),a=g.attendance||{},m=g.matn||{};
@@ -14514,26 +14535,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 var hwTotalItems = academic.filter(function(a) { return a.kind === "hw"; }).length;
                 var tafCnt = typeof countStudentTafreet === "function" ? countStudentTafreet(s, bookName) : 0;
 
-                // Matn (clickable direct edit!)
-                var bMatn = matnRows.filter(function(m) { return m.book === bookName; }).slice().sort(function(x, y) { return String(y.date || "").localeCompare(String(x.date || "")); });
-                var matnPts = Math.round(bMatn.reduce(function(n, m) { return n + (Number(m.points) || 0); }, 0) * 10) / 10;
-                var matnMax = Math.round(bMatn.reduce(function(n, m) { return n + (Number(m.max) || 0); }, 0) * 10) / 10;
-                var matnPagesSum = mosqueMatnTotalPages(bMatn);
-                var latestDetailedMatn = bMatn.find(function(m) { return (m.fromText && String(m.fromText).trim()) || (m.toText && String(m.toText).trim()); }) || bMatn[0] || null;
-                var latestRangeTitle = latestDetailedMatn && (latestDetailedMatn.fromText || latestDetailedMatn.toText)
-                    ? ("آخر تسميع (" + latestDetailedMatn.date + "): " + (latestDetailedMatn.fromText ? "من «" + latestDetailedMatn.fromText + "» " : "") + (latestDetailedMatn.toText ? "إلى «" + latestDetailedMatn.toText + "»" : ""))
-                    : "اضغط لتسجيل أو تعديل التسميع وتفاصيل الصفحات والناظم";
-                var colMatn = '<td class="' + tdBase + ' text-center font-bold">' +
-                    '<button type="button" data-mqe-kind="matn" data-mqe-student="' + esc(sKey) + '" data-mqe-book="' + esc(bookName) + '"' + (latestDetailedMatn && latestDetailedMatn.date ? ' data-mqe-date="' + esc(latestDetailedMatn.date) + '"' : '') + ' class="inline-flex flex-col items-center gap-1 px-2.5 py-1 rounded-lg border font-black cursor-pointer ' +
-                        (bMatn.length ? 'bg-teal-50 border-teal-300 text-teal-900 hover:bg-teal-100' : 'bg-white border-dashed border-slate-300 text-slate-600 hover:bg-teal-50 hover:text-teal-900') + '" title="' + esc(latestRangeTitle) + '">' +
-                        '<span class="inline-flex items-center gap-1">' +
-                            svgIcon("mic", "w-3.5 h-3.5 shrink-0") +
-                            (bMatn.length ? '<span>التسميع: <bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(matnPts) + ' / ' + formatScoreNum(matnMax) + '</bdi></span>' : '<span>+ تسجيل التسميع</span>') +
-                            (matnPagesSum > 0 ? '<span class="px-1.5 py-0.5 rounded bg-white border border-teal-200 text-teal-800 text-[10px] font-black">' + formatMatnPagesHtml(matnPagesSum) + '</span>' : '') +
-                        '</span>' +
-                        (latestDetailedMatn && (latestDetailedMatn.fromText || latestDetailedMatn.toText) ? '<span class="text-[10px] font-bold text-slate-600 max-w-[240px] truncate">' + mosqueMatnRangeHtml(latestDetailedMatn, true) + '</span>' : '') +
-                    '</button>' +
-                '</td>';
+                // Matn (end-of-book / end-of-month manual 20-point recitation — only for the 4 matn books)
+                var hasMatnBook = mosqueBookHasMatnRecitation(bookName);
+                var finalMatn = hasMatnBook ? mosqueGetFinalMatnRecord(s, bookName) : null;
+                var colMatn = !hasMatnBook
+                    ? '<td class="' + tdBase + ' text-center font-bold text-slate-400 text-[11px]">— (بدون تسميع)</td>'
+                    : '<td class="' + tdBase + ' text-center font-bold">' +
+                        '<button type="button" data-mqe-kind="matn" data-mqe-student="' + esc(sKey) + '" data-mqe-book="' + esc(bookName) + '" data-mqe-matn-kind="final"' + (finalMatn && finalMatn.date ? ' data-mqe-date="' + esc(finalMatn.date) + '"' : '') + ' class="inline-flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg border font-black cursor-pointer ' +
+                            (finalMatn ? 'bg-teal-50 border-teal-300 text-teal-900 hover:bg-teal-100' : 'bg-white border-dashed border-slate-300 text-slate-600 hover:bg-teal-50 hover:text-teal-900') + '" title="رصد درجة تسميع آخر الكتاب يدوياً من 20">' +
+                            '<span class="inline-flex items-center gap-1">' +
+                                svgIcon("mic", "w-3.5 h-3.5 shrink-0") +
+                                (finalMatn ? '<span>التسميع: <bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(finalMatn.points) + ' / ' + MATN_FINAL_BOOK_MAX + '</bdi></span>' : '<span>+ رصد التسميع (من 20)</span>') +
+                            '</span>' +
+                            (finalMatn && finalMatn.note ? '<span class="text-[10px] font-bold text-slate-600 max-w-[200px] truncate">' + esc(finalMatn.note) + '</span>' : '') +
+                        '</button>' +
+                    '</td>';
 
                 // Exams summary
                 var examList = academic.filter(function(a) { return a.kind === "wk" || a.kind === "mo"; });
@@ -14679,97 +14695,46 @@ Check your Browserslist config to be sure that your targets are set up correctly
                                 }).join("") + '</div></div>' : '') +
                         '</div>';
                 } else if (kind === "matn") {
-                    var md = masterQuickEditCtx.date || today;
-                    var mk = masterQuickEditCtx.matnKind || (typeof mosqueMatnKind === "function" ? mosqueMatnKind(bookName, md) : "") || (mosqueMode(bookName) === "weekly" ? "weekly" : "daily");
-                    var maxM = Number(typeof mosqueMatnPoints === "function" ? mosqueMatnPoints(bookName, md, mk) : 2) || 2;
-                    var keyM = mosqueMatnKey(bookName, md, mk);
-                    var curM = (st.matnGrades || {})[keyM] || Object.values(st.matnGrades || {}).find(function(r) { return r && r.book === bookName && r.date === md && (r.kind || mk) === mk; });
-                    var matnHist = mosqueMatnGrades(st).filter(function(r) { return r.book === bookName; }).slice().sort(function(x, y) { return String(y.date || "").localeCompare(String(x.date || "")); });
-                    var totalBookPages = mosqueMatnTotalPages(matnHist);
-                    var curPagesNum = curM && parseMatnPagesNum(curM.pages) !== null ? parseMatnPagesNum(curM.pages) : null;
-                    var curPagesVal = curPagesNum !== null && curPagesNum > 0 ? formatMatnPagesNumber(curPagesNum) : "";
-                    var curFrom = curM && curM.fromText ? String(curM.fromText) : "";
-                    var curTo = curM && curM.toText ? String(curM.toText) : "";
-                    var dayPlan = typeof mosqueMatnEffectivePlan === "function" ? mosqueMatnEffectivePlan(bookName, md, mk) : null;
-                    var planFrom = dayPlan && dayPlan.from ? String(mosqueMatnBound(dayPlan.from, false)).slice(0, 180) : "";
-                    var planTo = dayPlan && dayPlan.to ? String(mosqueMatnBound(dayPlan.to, true)).slice(0, 180) : "";
-                    var pagePresets = [
-                        { v: "0.25", lbl: "0.25 (ربع)" },
-                        { v: "0.5", lbl: "0.5 (نصف)" },
-                        { v: "0.75", lbl: "0.75 (¾)" },
-                        { v: "1", lbl: "1 (صفحة)" },
-                        { v: "1.25", lbl: "1.25 (صفحة وربع)" },
-                        { v: "1.5", lbl: "1.5 (صفحة ونصف)" },
-                        { v: "2", lbl: "2 (صفحتان)" },
-                        { v: "2.5", lbl: "2.5 (صفحتان ونصف)" },
-                        { v: "3", lbl: "3 (3 صفحات)" }
-                    ];
-                    var presetHtml = pagePresets.map(function(p) {
-                        var active = curPagesVal === p.v;
-                        return '<button type="button" data-mqe-matn-pages="' + p.v + '" class="px-2 py-1 rounded-lg border text-[11px] font-extrabold cursor-pointer transition-colors ' +
-                            (active ? 'bg-[#064E3B] text-white border-[#064E3B]' : 'bg-white hover:bg-teal-100 text-teal-950 border-teal-200') + '">' + p.lbl + '</button>';
-                    }).join("") + '<button type="button" data-mqe-matn-pages="clear" class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold cursor-pointer">مسح العدد</button>';
+                    if (!mosqueBookHasMatnRecitation(bookName)) {
+                        body.innerHTML = navRow +
+                            '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-1.5">' +
+                                '<p class="text-sm font-black text-slate-800">📚 كتاب «' + esc(mosqueBookTitle(bookName)) + '» ليس فيه تسميع متن</p>' +
+                                '<p class="text-xs font-bold text-slate-600">التسميع الختامي (آخر الشهر / آخر الكتاب من 20 درجة) مخصّص فقط للكتب الأربعة: الأصول الثلاثة، عنوان الحكم، تحفة الأطفال، والآجرومية.</p>' +
+                            '</div>';
+                        return;
+                    }
+                    var curM = mosqueGetFinalMatnRecord(st, bookName);
+                    var md = (curM && curM.date) || masterQuickEditCtx.date || today;
+                    var maxM = MATN_FINAL_BOOK_MAX;
+                    var curNote = curM && curM.note ? String(curM.note) : "";
                     body.innerHTML = navRow +
                         '<div class="space-y-3">' +
-                            '<div class="grid grid-cols-2 gap-2">' +
-                                '<label class="block text-xs font-extrabold text-slate-700">تاريخ التسميع:<input id="mqe-date-input" type="date" value="' + esc(md) + '" max="' + today + '" class="mt-1 w-full border border-slate-300 rounded-xl px-2.5 py-2 font-bold"></label>' +
-                                '<label class="block text-xs font-extrabold text-slate-700">نوع التسميع:<select id="mqe-matn-kind" class="mt-1 w-full border border-slate-300 rounded-xl px-2.5 py-2 font-bold bg-white">' +
-                                    '<option value="daily"' + (mk === "daily" ? " selected" : "") + '>تسميع يومي (' + mosqueV5Grade("matnDaily") + ')</option>' +
-                                    '<option value="weekly"' + (mk === "weekly" ? " selected" : "") + '>تسميع أسبوعي (' + mosqueV5Grade("matnWeekly") + ')</option>' +
-                                    '<option value="gather"' + (mk === "gather" ? " selected" : "") + '>جمع الأسبوع (' + mosqueV5Grade("matnGather") + ')</option>' +
-                                '</select></label>' +
-                            '</div>' +
-                            '<div class="p-3 rounded-xl bg-teal-50/80 border border-teal-200 space-y-2.5">' +
+                            '<div class="p-3.5 rounded-2xl bg-teal-50/90 border-2 border-teal-200 space-y-3">' +
                                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                                    '<p class="text-xs font-extrabold text-teal-950">الحالة الحالية (' + esc(getHijriDateShort(md)) + '): <strong>' + (curM ? ('<bdi dir="ltr" class="inline-block font-black">' + formatScoreNum(curM.points) + ' / ' + formatScoreNum(curM.max) + '</bdi>') : 'لم يُسجّل تسميع لهذا اليوم') + '</strong></p>' +
-                                    (totalBookPages > 0 ? '<span class="px-2 py-0.5 rounded-lg bg-white border border-teal-300 text-teal-900 text-[11px] font-black">إجمالي الطالب في الكتاب: ' + formatMatnPagesHtml(totalBookPages) + '</span>' : '') +
+                                    '<div>' +
+                                        '<h5 class="text-sm font-black text-[#064E3B]">🎙️ تسميع آخر الكتاب / آخر الشهر (مرة واحدة)</h5>' +
+                                        '<p class="text-[11px] font-bold text-slate-600">تُكتب الدرجة يدوياً من قبل المدير من <strong>20 درجة</strong> لكتاب «' + esc(mosqueBookTitle(bookName)) + '».</p>' +
+                                    '</div>' +
+                                    '<span class="px-3 py-1 rounded-xl bg-white border border-teal-300 text-xs font-black text-teal-900">' +
+                                        (curM ? ('الدرجة المرصودة: <bdi dir="ltr" class="inline-block">' + formatScoreNum(curM.points) + ' / ' + maxM + '</bdi>') : 'لم يُرصد بعد') +
+                                    '</span>' +
                                 '</div>' +
-                                '<div class="p-2.5 rounded-xl bg-white border border-teal-200/80 space-y-2">' +
-                                    '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
-                                        '<label for="mqe-matn-pages" class="text-xs font-black text-[#064E3B]">مقدار ما سمّعه الطالب من المتن (عدد الصفحات بالأرقام):</label>' +
-                                        '<span id="mqe-matn-pages-preview" class="text-[11px] font-extrabold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200">' + (curPagesVal ? formatMatnPagesHtml(curPagesVal) : 'اختر أو اكتب العدد') + '</span>' +
-                                    '</div>' +
-                                    '<div class="flex items-center gap-2">' +
-                                        '<input id="mqe-matn-pages" type="number" min="0" max="500" step="0.25" dir="ltr" value="' + esc(curPagesVal) + '" placeholder="مثال: 1 أو 1.5 أو 1.25 أو 2" class="w-44 border border-slate-300 rounded-xl px-3 py-1.5 text-sm font-black text-center bg-white focus:border-[#064E3B] outline-none">' +
-                                        '<span class="text-xs font-bold text-slate-600">صفحة (يدعم الكسور: 0.25 ربع، 0.5 نصف، 0.75 ثلاثة أرباع)</span>' +
-                                    '</div>' +
-                                    '<div class="flex flex-wrap gap-1.5">' + presetHtml + '</div>' +
+                                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+                                    '<label class="block text-xs font-extrabold text-slate-700">الدرجة اليدوية (من 20):' +
+                                        '<input id="mqe-matn-custom" type="number" min="0" max="20" step="0.5" dir="ltr" value="' + (curM ? curM.points : "") + '" placeholder="اكتب الدرجة من 0 إلى 20" class="mt-1 w-full border-2 border-teal-300 rounded-xl px-3 py-2 text-base font-black text-center bg-white focus:border-[#064E3B] outline-none">' +
+                                    '</label>' +
+                                    '<label class="block text-xs font-extrabold text-slate-700">تاريخ التسميع:' +
+                                        '<input id="mqe-date-input" type="date" value="' + esc(md) + '" max="' + today + '" class="mt-1 w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold bg-white">' +
+                                    '</label>' +
                                 '</div>' +
-                                '<div class="p-2.5 rounded-xl bg-white border border-teal-200/80 space-y-2">' +
-                                    '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                                        '<span class="text-xs font-black text-[#064E3B]">موضع التسميع في المتن (من قول الناظم / المصنف إلى قوله):</span>' +
-                                        (planFrom && planTo ? '<button type="button" data-mqe-matn-fill-plan="1" data-plan-from="' + esc(planFrom) + '" data-plan-to="' + esc(planTo) + '" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-300 text-[11px] font-extrabold cursor-pointer">تعبئة من مقرر اليوم</button>' : '') +
-                                    '</div>' +
-                                    '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
-                                        '<label class="block text-[11px] font-extrabold text-slate-700">من قول الناظم / المصنف:<input id="mqe-matn-from" type="text" maxlength="220" value="' + esc(curFrom) + '" placeholder="مثال: يقول راجي رحمة الغفور..." class="mt-1 w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold bg-white"></label>' +
-                                        '<label class="block text-[11px] font-extrabold text-slate-700">إلى قول الناظم / المصنف:<input id="mqe-matn-to" type="text" maxlength="220" value="' + esc(curTo) + '" placeholder="مثال: ...بأربع فخذ بها تبينا" class="mt-1 w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold bg-white"></label>' +
-                                    '</div>' +
-                                    (planFrom && planTo ? '<p class="text-[11px] text-slate-500 font-bold">مقرر هذا اليوم: من «' + esc(planFrom) + '» ← إلى «' + esc(planTo) + '»</p>' : '') +
-                                '</div>' +
-                                '<div class="flex flex-wrap items-center gap-2 pt-1 border-t border-teal-200/70">' +
-                                    '<label class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-700">الدرجة:<input id="mqe-matn-custom" type="number" min="0" max="' + Math.max(100, maxM) + '" step="0.5" dir="ltr" value="' + (curM ? curM.points : maxM) + '" class="w-20 border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-black text-center bg-white"></label>' +
-                                    '<button type="button" data-mqe-matn="custom" class="btn-tap px-4 py-2 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white text-xs font-black cursor-pointer">حفظ تفاصيل التسميع والدرجة</button>' +
-                                    '<button type="button" data-mqe-matn="' + maxM + '" class="btn-tap px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer">✓ سمّع كامل (' + maxM + '/' + maxM + ')</button>' +
-                                    '<button type="button" data-mqe-matn="0" class="btn-tap px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black cursor-pointer">✗ لم يسمّع (0)</button>' +
-                                    (curM ? '<button type="button" data-mqe-matn="clear" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:text-red-700 text-xs font-bold cursor-pointer">حذف السجل</button>' : '') +
+                                '<label class="block text-xs font-extrabold text-slate-700">ملاحظة المدير (اختياري):' +
+                                    '<input id="mqe-matn-note" type="text" maxlength="200" value="' + esc(curNote) + '" placeholder="مثال: أتقن المتن كاملاً، أو ملاحظة للتنبيه..." class="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-white">' +
+                                '</label>' +
+                                '<div class="flex flex-wrap items-center gap-2 pt-2 border-t border-teal-200/70">' +
+                                    '<button type="button" data-mqe-matn="custom" class="btn-tap px-5 py-2.5 rounded-xl bg-[#064E3B] hover:bg-[#065F46] text-white text-xs font-black cursor-pointer">✓ حفظ درجة التسميع (من 20)</button>' +
+                                    (curM ? '<button type="button" data-mqe-matn="clear" class="px-3.5 py-2.5 rounded-xl bg-white border border-red-200 text-red-700 hover:bg-red-50 text-xs font-bold cursor-pointer">🗑️ حذف الدرجة</button>' : '') +
                                 '</div>' +
                             '</div>' +
-                            (matnHist.length ? '<div class="text-[11px] space-y-1.5"><p class="font-extrabold text-slate-600">سجل تسميع الطالب في هذا الكتاب (' + matnHist.length + ') — اضغط على أي سجل لتعديله:</p><div class="space-y-1.5 max-h-44 overflow-y-auto">' +
-                                matnHist.slice(0, 15).map(function(r) {
-                                    var rPg = formatMatnPagesHtml(r.pages), rRng = mosqueMatnRangeHtml(r, false);
-                                    var isSel = r.date === md && (r.kind || "daily") === mk;
-                                    return '<button type="button" data-mqe-pick-date="' + esc(r.date) + '" data-mqe-pick-matn-kind="' + esc(r.kind || "daily") + '" class="w-full text-right p-2 rounded-xl border transition-colors cursor-pointer ' +
-                                        (isSel ? 'bg-teal-50 border-teal-400 ring-1 ring-teal-300' : 'bg-white border-slate-200 hover:bg-teal-50/60') + '">' +
-                                        '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
-                                            '<span class="font-extrabold text-slate-900">' + esc(getHijriDateShort(r.date)) + ' • ' + esc(r.kind === "gather" ? "جمع الأسبوع" : r.kind === "weekly" ? "أسبوعي" : "يومي") + '</span>' +
-                                            '<span class="flex items-center gap-1.5">' +
-                                                (rPg ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 font-black">' + rPg + '</span>' : '') +
-                                                '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-[#064E3B] border border-emerald-200 font-black"><bdi dir="ltr">' + formatScoreNum(r.points) + ' / ' + formatScoreNum(r.max) + '</bdi></span>' +
-                                            '</span>' +
-                                        '</div>' +
-                                        (rRng ? '<p class="text-[11px] text-slate-600 font-bold mt-1">' + rRng + '</p>' : '') +
-                                    '</button>';
-                                }).join("") + '</div></div>' : '') +
                         '</div>';
                 } else if (kind === "lessons") {
                     var bls = (state.data.lessons || []).filter(function(l) { return l.book === bookName; }).sort(function(a, b) { return (Number(a.dayNumber) || 1) - (Number(b.dayNumber) || 1); });
@@ -15195,23 +15160,21 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 if(kind==="attendance")return '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">'+mosqueDetailCard("حاضر",present.length)+mosqueDetailCard("غائب",absent.length)+mosqueDetailCard("مستأذن",excused.length)+'</div>'+renderAttendanceScoreBreakdown(a)+'<div class="space-y-2">'+(ar.slice().reverse().map(function(r){return line(mosqueBookTitle(r.book||"الحضور السابق")+" — "+r.status,mosqueDetailDate(r.iso||r.date)+(r.kind==="review"?" • مراجعة":""),formatScoreNum(r.points)+" / "+formatScoreNum(r.max));}).join("")||empty)+'</div>';
                 if(kind==="matn"){
                     var sKeyMatn=getStudentStorageKey(st);
-                    var totalMatnPages=mosqueMatnTotalPages(mt);
-                    var studentBooksForMatn=mosqueBookList().filter(function(b){return !mosqueBookInfo(b).attendanceOnly&&(mosqueEnrollment(b,st)||mt.some(function(r){return r.book===b;}));});
+                    var mtEligible=mt.filter(function(r){return mosqueBookHasMatnRecitation(r.book);});
+                    var studentBooksForMatn=mosqueBookList().filter(function(b){return mosqueBookHasMatnRecitation(b)&&(mosqueEnrollment(b,st)||mtEligible.some(function(r){return r.book===b;}));});
                     var addMatnBtns=studentBooksForMatn.length
-                        ? '<div class="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-teal-50/70 border border-teal-200"><span class="text-xs font-extrabold text-teal-950">تسجيل / تعديل تسميع المتن:</span>'+studentBooksForMatn.map(function(b){
-                            return '<button type="button" data-mqe-kind="matn" data-mqe-student="'+esc(sKeyMatn)+'" data-mqe-book="'+esc(b)+'" class="btn-tap px-2.5 py-1 rounded-lg bg-[#064E3B] hover:bg-[#065F46] text-white text-[11px] font-black cursor-pointer">+ '+esc(mosqueBookTitle(b))+'</button>';
+                        ? '<div class="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-teal-50/70 border border-teal-200"><span class="text-xs font-extrabold text-teal-950">رصد / تعديل تسميع آخر الكتاب (من 20):</span>'+studentBooksForMatn.map(function(b){
+                            return '<button type="button" data-mqe-kind="matn" data-mqe-student="'+esc(sKeyMatn)+'" data-mqe-book="'+esc(b)+'" data-mqe-matn-kind="final" class="btn-tap px-2.5 py-1 rounded-lg bg-[#064E3B] hover:bg-[#065F46] text-white text-[11px] font-black cursor-pointer">🎙️ '+esc(mosqueBookTitle(b))+'</button>';
                         }).join("")+'</div>'
-                        : '';
+                        : '<p class="text-xs text-slate-500 font-bold p-2.5 rounded-xl bg-slate-50 border border-slate-200">الطالب غير مسجّل في أحد كتب التسميع الأربعة (الأصول الثلاثة، عنوان الحكم، تحفة الأطفال، الآجرومية).</p>';
+                    var mtTotals=mosqueMatnTotals(mtEligible);
                     return '<div class="grid grid-cols-2 gap-2">'+
-                        mosqueDetailCard("درجات التسميع",formatScoreNum(general.matn.points)+" / "+formatScoreNum(general.matn.max))+
-                        mosqueDetailCard("إجمالي الصفحات المسمّعة",totalMatnPages>0?formatMatnPagesAr(totalMatnPages):"0 صفحة","عدد سجلات التسميع: "+mt.length)+
-                    '</div>'+addMatnBtns+'<div class="space-y-2">'+(mt.slice().sort(function(x,y){return y.date.localeCompare(x.date);}).map(function(r){
-                        var pgBadge=formatMatnPagesHtml(r.pages);
-                        var rngLine=mosqueMatnRangeHtml(r,false);
-                        var descHtml=mosqueDetailDate(r.date)+" • "+esc(r.kind==="gather"?"الجمع الأسبوعي":r.kind==="weekly"?"الدرس الأسبوعي":"التسميع اليومي")+
-                            (pgBadge?' • <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-900 border border-teal-200 font-extrabold">'+pgBadge+'</span>':'')+
-                            (rngLine?'<div class="mt-1 text-slate-700 font-bold">'+rngLine+'</div>':'')+
-                            '<div class="mt-1.5"><button type="button" data-mqe-kind="matn" data-mqe-student="'+esc(sKeyMatn)+'" data-mqe-book="'+esc(r.book)+'" data-mqe-date="'+esc(r.date)+'" data-mqe-matn-kind="'+esc(r.kind||"daily")+'" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-[11px] font-extrabold cursor-pointer">'+svgIcon("edit","w-3 h-3 shrink-0")+'<span>تعديل التفاصيل</span></button></div>';
+                        mosqueDetailCard("درجات التسميع الختامي",formatScoreNum(mtTotals.points)+" / "+formatScoreNum(mtTotals.max))+
+                        mosqueDetailCard("الكتب المرصودة",mtEligible.length+" من "+studentBooksForMatn.length,"الدرجة لكل كتاب من 20")+
+                    '</div>'+addMatnBtns+'<div class="space-y-2">'+(mtEligible.slice().sort(function(x,y){return String(y.date||"").localeCompare(String(x.date||""));}).map(function(r){
+                        var descHtml=mosqueDetailDate(r.date)+" • "+esc(r.kind==="final"?"تسميع آخر الكتاب / آخر الشهر":r.kind==="gather"?"الجمع الأسبوعي":r.kind==="weekly"?"الدرس الأسبوعي":"التسميع اليومي")+
+                            (r.note?'<div class="mt-1 text-slate-700 font-bold">📝 '+esc(r.note)+'</div>':'')+
+                            '<div class="mt-1.5"><button type="button" data-mqe-kind="matn" data-mqe-student="'+esc(sKeyMatn)+'" data-mqe-book="'+esc(r.book)+'" data-mqe-date="'+esc(r.date)+'" data-mqe-matn-kind="final" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-[11px] font-extrabold cursor-pointer">'+svgIcon("edit","w-3 h-3 shrink-0")+'<span>تعديل الدرجة (من 20)</span></button></div>';
                         return line(mosqueBookTitle(r.book),descHtml,formatScoreNum(r.points)+" / "+formatScoreNum(r.max));
                     }).join("")||empty)+'</div>';
                 }
@@ -19173,27 +19136,25 @@ Check your Browserslist config to be sure that your targets are set up correctly
                     }
                     var matnBtn = ev.target.closest("[data-mqe-matn]");
                     if (matnBtn) {
+                        if (!mosqueBookHasMatnRecitation(bookName)) {
+                            notify("هذا الكتاب ليس فيه تسميع متن.", "error");
+                            return;
+                        }
                         var mAction = matnBtn.getAttribute("data-mqe-matn");
-                        var md = masterQuickEditCtx.date || today;
+                        var dateInpEl = document.getElementById("mqe-date-input");
+                        var md = (dateInpEl && dateInpEl.value) || masterQuickEditCtx.date || today;
                         if (!mosqueDateValid(md) || md > today) { notify("اختر تاريخاً صحيحاً لا يتجاوز اليوم.", "error"); return; }
-                        var mk = (document.getElementById("mqe-matn-kind") && document.getElementById("mqe-matn-kind").value) || "daily";
-                        var maxM = Number(mosqueMatnPoints(bookName, md, mk)) || 2;
-                        var mKey = mosqueMatnKey(bookName, md, mk);
+                        var maxM = MATN_FINAL_BOOK_MAX;
+                        var mKey = mosqueFinalMatnKey(bookName);
                         var recM = null;
                         if (mAction !== "clear") {
                             var customScoreEl = document.getElementById("mqe-matn-custom");
-                            var rawScore = mAction === "custom" ? (customScoreEl && customScoreEl.value !== "" ? Number(customScoreEl.value) : maxM) : Number(mAction);
-                            if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > Math.max(maxM, 100)) { notify("أدخل درجة تسميع صحيحة.", "error"); return; }
-                            var pagesInpEl = document.getElementById("mqe-matn-pages");
-                            var rawPagesStr = pagesInpEl ? String(pagesInpEl.value || "").trim() : "";
-                            var parsedPages = parseMatnPagesNum(rawPagesStr);
-                            if (rawPagesStr !== "" && parsedPages === null) { notify("أدخل عدد الصفحات برقم صحيح أو عشري (مثلاً: 1 أو 1.5 أو 1.25).", "error"); return; }
-                            var fromTxt = String((document.getElementById("mqe-matn-from") || {}).value || "").trim().slice(0, 220);
-                            var toTxt = String((document.getElementById("mqe-matn-to") || {}).value || "").trim().slice(0, 220);
-                            recM = { book: bookName, date: md, kind: mk, points: rawScore, max: Math.max(maxM, rawScore) };
-                            if (parsedPages !== null && parsedPages > 0) recM.pages = parsedPages;
-                            if (fromTxt) recM.fromText = fromTxt;
-                            if (toTxt) recM.toText = toTxt;
+                            var rawValStr = customScoreEl ? String(customScoreEl.value || "").trim() : "";
+                            var rawScore = mAction === "custom" ? (rawValStr !== "" ? Number(rawValStr) : NaN) : Number(mAction);
+                            if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > maxM) { notify("أدخل درجة تسميع صحيحة من 0 إلى " + maxM + ".", "error"); return; }
+                            var noteTxt = String((document.getElementById("mqe-matn-note") || {}).value || "").trim().slice(0, 200);
+                            recM = { book: bookName, date: md, kind: "final", points: rawScore, max: maxM };
+                            if (noteTxt) recM.note = noteTxt;
                         }
                         mosqueSetRecord(st, "matnGrades", mKey, recM, true);
                         saveLocalState();
@@ -19204,7 +19165,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
                         if (state.inspectedStudentEmail && (getStudentStorageKey(st) === getStudentStorageKey(resolveStudentEntry(state.inspectedStudentEmail)?.student || {}) || st.email === state.inspectedStudentEmail)) {
                             renderInspectedStudentModal(st.email, state.inspectedDetailTab || "matn");
                         }
-                        notify(recM ? "تم حفظ تفاصيل التسميع والدرجة بنجاح ✓" : "تم حذف سجل التسميع ✓", "success");
+                        notify(recM ? "تم حفظ درجة التسميع الختامي (" + formatScoreNum(recM.points) + " / " + maxM + ") بنجاح ✓" : "تم حذف درجة التسميع ✓", "success");
                         return;
                     }
                     var lesBtn = ev.target.closest("[data-mqe-toggle-lesson]");
